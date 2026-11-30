@@ -1665,6 +1665,42 @@ html::after{content:"";position:fixed;right:0;top:45%;width:130px;height:140px;b
 /* BABBO: fine */
 /* Adattamento per l'app: con il dito il menu è in basso, quindi il Babbo che sbuca da sotto resta nascosto (nessun pulsante coperto) */
 @media (pointer:coarse){body::before{display:none!important}}
+
+  /* ===== Studio Social (Erica, 30/11): foto -> post / storie / video, tutto sul dispositivo ===== */
+  .social-modal { position: fixed; inset: 0; z-index: 1000; background: rgba(20,16,13,0.6); display: flex; align-items: stretch; justify-content: center; padding: 14px; }
+  .social-modal[hidden] { display: none; }
+  .social-card { position: relative; background: var(--paper-raised); color: var(--ink); border-radius: 16px; width: min(1100px, 100%); max-height: 100%; overflow: auto; padding: 18px 20px 22px; -webkit-overflow-scrolling: touch; }
+  .social-card h2 { margin: 0 34px 4px 0; }
+  .social-close { position: absolute; top: 10px; right: 12px; border: none; background: transparent; font-size: 28px; line-height: 1; cursor: pointer; color: var(--ink-soft); }
+  .social-hint { margin: 0 0 14px; font-size: 13px; color: var(--ink-soft); }
+  .social-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  @media (min-width: 900px) { .social-grid { grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); align-items: start; } .social-prev-col { position: sticky; top: 0; } }
+  .social-prev-col { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .social-prev-wrap { background: repeating-conic-gradient(#e9e4dc 0% 25%, #f6f2ec 0% 50%) 50% / 20px 20px; border: 1px solid var(--line); border-radius: 10px; padding: 8px; display: flex; justify-content: center; max-width: 100%; }
+  #socialCanvas { max-width: 100%; max-height: 62vh; width: auto; height: auto; display: block; border-radius: 4px; box-shadow: 0 6px 18px rgba(0,0,0,0.25); }
+  .social-sec { margin: 0 0 16px; }
+  .social-sec > label { display: block; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-soft); margin-bottom: 6px; }
+  .social-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .social-chip { padding: 9px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); color: var(--ink); font: inherit; font-size: 14px; cursor: pointer; }
+  .social-chip.active { border-color: var(--berry); background: var(--berry-soft); color: var(--berry); font-weight: 700; }
+  .social-chip[disabled] { opacity: 0.45; cursor: not-allowed; }
+  .social-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .social-thumb { position: relative; width: 74px; height: 74px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); background: #ddd; }
+  .social-thumb canvas, .social-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .social-thumb .n { position: absolute; left: 3px; top: 3px; background: rgba(0,0,0,0.6); color: #fff; font-size: 11px; border-radius: 6px; padding: 0 5px; }
+  .social-thumb .x { position: absolute; right: 2px; top: 2px; width: 22px; height: 22px; border: none; border-radius: 50%; background: rgba(0,0,0,0.65); color: #fff; font-size: 14px; line-height: 1; cursor: pointer; }
+  .social-thumb .mv { position: absolute; left: 0; right: 0; bottom: 0; display: flex; }
+  .social-thumb .mv button { flex: 1; border: none; background: rgba(0,0,0,0.55); color: #fff; font-size: 12px; padding: 2px 0; cursor: pointer; }
+  .social-field { display: block; width: 100%; box-sizing: border-box; padding: 10px 12px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--ink); font: inherit; font-size: 15px; }
+  .social-check { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  .social-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+  .social-status { font-size: 13px; color: var(--ink-soft); min-height: 18px; margin-top: 8px; }
+  @media (max-width: 899px) { #socialCanvas { max-height: 32vh; } .social-card.vuoto .social-prev-col { display: none; } }
+  .social-big { display: block; width: 100%; padding: 14px 18px; font-size: 17px; margin-bottom: 10px; border-radius: 12px; }
+  .social-big.ghost { border: 1px solid var(--line); background: var(--paper); color: var(--ink); }
+  .social-more { border-top: 1px solid var(--line); padding-top: 10px; }
+  .social-more summary { cursor: pointer; font-weight: 700; color: var(--ink-soft); margin-bottom: 10px; }
+  .social-video-box video { max-width: 100%; max-height: 40vh; border-radius: 8px; margin-top: 8px; display: block; }
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
@@ -1832,6 +1868,52 @@ html::after{content:"";position:fixed;right:0;top:45%;width:130px;height:140px;b
   <button type="button" class="img-modal-nav img-modal-next" id="imgModalNext" aria-label="Pagina successiva" data-i18n-aria="sc.pagSucc" hidden>›</button>
 </div>
 
+<div class="social-modal" id="socialModal" hidden>
+  <div class="social-card" role="dialog" aria-modal="true" aria-label="Social">
+    <button type="button" class="social-close" id="socialClose" aria-label="Chiudi">×</button>
+    <h2>Social e contenuti</h2>
+    <p class="social-hint">Scegli le foto, poi premi Condividi. Le foto restano sul tuo dispositivo.</p>
+    <div class="social-grid">
+      <div class="social-prev-col">
+        <div class="social-prev-wrap"><canvas id="socialCanvas" width="1080" height="1350"></canvas></div>
+        <div class="social-status" id="socialStatus"></div>
+        <div class="social-video-box" id="socialVideoBox"></div>
+      </div>
+      <div class="social-controls">
+        <div class="social-sec">
+          <button type="button" class="primary social-big" id="socialAddBtn">📷 Scegli le foto</button>
+          <input type="file" id="socialFile" accept="image/*" multiple hidden>
+          <div class="social-thumbs" id="socialThumbs"></div>
+        </div>
+        <div class="social-sec">
+          <label>Che cosa vuoi creare?</label>
+          <div class="social-chips" id="socialFormati"></div>
+        </div>
+        <div class="social-sec">
+          <label>Stile</label>
+          <div class="social-chips" id="socialStili"></div>
+        </div>
+        <div class="social-sec">
+          <input class="social-field" id="socialTitolo" type="text" maxlength="60" placeholder="Scrivi una frase (facoltativo)">
+        </div>
+        <div class="social-sec social-actions-main">
+          <button type="button" class="primary social-big" id="socialCondividi">Condividi</button>
+          <button type="button" class="ghost social-big" id="socialScarica">Scarica immagine</button>
+          <button type="button" class="ghost social-big" id="socialVideo">Crea video</button>
+        </div>
+        <details class="social-more">
+          <summary>Personalizza</summary>
+          <div class="social-sec"><label>Modello</label><div class="social-chips" id="socialModelli"></div></div>
+          <div class="social-sec">
+            <input class="social-field" id="socialSotto" type="text" maxlength="90" placeholder="Sottotitolo (es. Prenota il tuo appuntamento)">
+            <input class="social-field" id="socialFirma" type="text" maxlength="50" placeholder="Firma">
+            <label class="social-check"><input type="checkbox" id="socialLogo" checked> Mostra il logo</label>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+</div>
 <div class="settings-modal" id="settingsModal" hidden>
   <div class="settings-card">
     <button type="button" class="settings-close" id="settingsClose" aria-label="Chiudi" data-i18n-aria="ui.close">×</button>
@@ -2107,7 +2189,7 @@ html::after{content:"";position:fixed;right:0;top:45%;width:130px;height:140px;b
 <script>
 (function () {
   const __T0 = performance.now(); const __marks = {};
-  const APP_BUILD = "2026-11-26.201-firebase"; // numero di versione, mostrato in basso: serve a verificare che si stia usando l'ultima versione pubblicata
+  const APP_BUILD = "2026-11-30.205-firebase"; // numero di versione, mostrato in basso: serve a verificare che si stia usando l'ultima versione pubblicata
   const STORAGE_KEY = "schedario-colore:clienti"; // usata solo per leggere, una volta sola, eventuali dati rimasti da una versione precedente
 
   // --- Schermata "Chi sei?" -----------------------------------------------------
@@ -9343,7 +9425,7 @@ html::after{content:"";position:fixed;right:0;top:45%;width:130px;height:140px;b
         </div>
         ${typeof primiPassiHtml === 'function' ? primiPassiHtml() : ''}
         <div class="launcher-shared">
-          <div class="launcher-shared-btns">${[['magazzinoEntry', I('Magazzino', 'Stock')], ['anagraficaEntry', I('Anagrafica clienti', 'Client records')], ['catalogoHpEntry', I('Catalogo prodotti HP', 'HP catalogue')], ['cercaAppEntry', I("Cerca nell'app", 'Search the app')]].map(([id, t], i) => `<button type="button" class="launcher-link tinta" style="--tc:var(--tc${i + 2});--tb:var(--tb${i + 2});--tbd:var(--tbd${i + 2})" data-entry="${id}">${escapeHtml(t)}</button>`).join('')}</div>
+          <div class="launcher-shared-btns">${[['magazzinoEntry', I('Magazzino', 'Stock')], ['anagraficaEntry', I('Anagrafica clienti', 'Client records')], ['catalogoHpEntry', I('Catalogo prodotti HP', 'HP catalogue')], ['cercaAppEntry', I("Cerca nell'app", 'Search the app')], ['socialEntry', I('Social e contenuti', 'Social')]].map(([id, t], i) => `<button type="button" class="launcher-link tinta" style="--tc:var(--tc${i + 2});--tb:var(--tb${i + 2});--tbd:var(--tbd${i + 2})" data-entry="${id}">${escapeHtml(t)}</button>`).join('')}</div>
         </div>
       </div>`;
     panel.querySelectorAll('.launcher-link[data-entry]').forEach(b => b.addEventListener('click', () => { const e = document.getElementById(b.dataset.entry); if (e) e.click(); }));
@@ -13908,5 +13990,283 @@ html::after{content:"";position:fixed;right:0;top:45%;width:130px;height:140px;b
   });
 })();
 </script>
+<script>
+/* Studio Social (Erica, 30/11): foto -> post / storie / video, tutto nel browser, nulla viene caricato online. */
+(function () {
+  const modal = document.getElementById('socialModal');
+  if (!modal) return;
+  const cv = document.getElementById('socialCanvas'), ctx = cv.getContext('2d');
+  const $ = (id) => document.getElementById(id);
+  const FORMATI = [
+    { id: 'storia', nome: 'Storia / Reel', w: 1080, h: 1920 },
+    { id: 'post', nome: 'Post', w: 1080, h: 1350 },
+    { id: 'quadrato', nome: 'Quadrato', w: 1080, h: 1080 }
+  ];
+  const MODELLI = [
+    { id: 'foto', nome: 'Foto intera', min: 1 },
+    { id: 'cornice', nome: 'Cornice', min: 1 },
+    { id: 'prima-dopo', nome: 'Prima / Dopo', min: 2 },
+    { id: 'collage', nome: 'Collage', min: 2 }
+  ];
+  const STILI = [
+    { id: 'elegante', nome: 'Elegante', tema: 'chiaro', font: '600 74px "Fraunces", Georgia, serif', upper: false },
+    { id: 'moderno', nome: 'Moderno', tema: 'scuro', font: '700 62px "IBM Plex Sans", Arial, sans-serif', upper: true },
+    { id: 'colorato', nome: 'Colorato', tema: 'app', font: '700 92px "Dancing Script", cursive', upper: false }
+  ];
+  const stile = () => STILI.find(x => x.id === S.stile);
+  const S = { foto: [], formato: 'storia', modello: 'foto', manuale: false, stile: 'elegante', tema: 'chiaro', titolo: '', sotto: '', firma: 'Acconciature la Fenice', logo: true };
+  let videoUrl = null, occupato = false;
+
+  const fmt = () => FORMATI.find(f => f.id === S.formato);
+  function palette() {
+    const st = getComputedStyle(document.documentElement);
+    const berry = (st.getPropertyValue('--berry') || '#7A3B56').trim();
+    if (S.tema === 'scuro') return { bg: '#17121A', ink: '#F5EBDD', soft: '#CDBFAE', accent: '#D8B25F', onAccent: '#17121A' };
+    if (S.tema === 'app') return { bg: berry, ink: '#FFFFFF', soft: 'rgba(255,255,255,0.8)', accent: '#FFFFFF', onAccent: berry };
+    return { bg: '#FBF6EF', ink: '#2B2320', soft: '#6F625A', accent: berry, onAccent: '#FFFFFF' };
+  }
+
+  // ---------- foto ----------
+  async function caricaFile(file) {
+    let bmp;
+    try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+    catch (e) {
+      bmp = await new Promise((ok, ko) => { const im = new Image(); im.onload = () => ok(im); im.onerror = ko; im.src = URL.createObjectURL(file); });
+    }
+    const w = bmp.width || bmp.naturalWidth, h = bmp.height || bmp.naturalHeight, k = Math.min(1, 2200 / Math.max(w, h));
+    const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    if (bmp.close) bmp.close();
+    return c;
+  }
+
+  // ---------- disegno ----------
+  function cover(c, img, x, y, w, h, zoom) {
+    zoom = zoom || 1;
+    const s = Math.max(w / img.width, h / img.height) * zoom, dw = img.width * s, dh = img.height * s;
+    c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
+    c.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh); c.restore();
+  }
+  function righe(c, testo, maxW) {
+    const out = []; let riga = '';
+    String(testo || '').split(/\s+/).filter(Boolean).forEach(p => {
+      const prova = riga ? riga + ' ' + p : p;
+      if (c.measureText(prova).width > maxW && riga) { out.push(riga); riga = p; } else riga = prova;
+    });
+    if (riga) out.push(riga); return out;
+  }
+  function logoImg() { const l = document.getElementById('brandLogo'); return l && l.complete && l.naturalWidth ? l : null; }
+  function pill(c, testo, x, y, P) {
+    c.font = '700 34px Georgia, serif'; const w = c.measureText(testo).width + 44, h = 56;
+    c.fillStyle = P.accent; c.beginPath(); c.roundRect ? c.roundRect(x, y, w, h, 28) : c.rect(x, y, w, h); c.fill();
+    c.fillStyle = P.onAccent; c.textBaseline = 'middle'; c.textAlign = 'left'; c.fillText(testo, x + 22, y + h / 2 + 2);
+  }
+  // testo + firma centrati, a partire da y (alto del blocco), dentro la fascia [y, y+altezza]
+  function blocco(c, W, y, altezza, P, scuroSuFoto) {
+    const ink = scuroSuFoto ? '#FFFFFF' : P.ink, soft = scuroSuFoto ? 'rgba(255,255,255,0.88)' : P.soft;
+    const R = [];
+    c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+    const st = stile(); c.font = st.font; const t = righe(c, st.upper ? S.titolo.toUpperCase() : S.titolo, W - 160).slice(0, 2);
+    c.font = '400 38px Georgia, serif'; const s = righe(c, S.sotto, W - 180).slice(0, 2);
+    const hT = t.length * 80, hS = s.length * 48, hF = S.firma ? 54 : 0;
+    let yy = y + (altezza - (hT + hS + hF + (hT && hS ? 10 : 0))) / 2;
+    c.fillStyle = ink; c.font = st.font;
+    t.forEach(r => { yy += 66; c.fillText(r, W / 2, yy); yy += 14; });
+    if (hT && hS) yy += 10;
+    c.fillStyle = soft; c.font = '400 38px Georgia, serif';
+    s.forEach(r => { yy += 38; c.fillText(r, W / 2, yy); yy += 10; });
+    if (S.firma) { c.fillStyle = scuroSuFoto ? '#FFFFFF' : P.accent; c.font = '700 40px "Dancing Script", cursive'; yy += 44; c.fillText(S.firma, W / 2, yy); }
+  }
+  function logoIn(c, x, y, w, h) {
+    if (!S.logo) return; const L = logoImg(); if (!L) return;
+    const ww = L.naturalWidth / L.naturalHeight * h; c.save();
+    c.fillStyle = 'rgba(255,255,255,0.88)'; c.beginPath(); if (c.roundRect) c.roundRect(x - ww - 10, y - 6, ww + 20, h + 12, 16); else c.rect(x - ww - 10, y - 6, ww + 20, h + 12); c.fill();
+    c.drawImage(L, x - ww, y, ww, h); c.restore();
+  }
+  function bandaH(storia) { return storia ? 520 : 330; }
+  function sfondo(c, W, H, P) { c.fillStyle = P.bg; c.fillRect(0, 0, W, H); }
+
+  // una "diapositiva": { modello, idx:[..] }, p = avanzamento 0..1 (zoom lento nel video)
+  function disegna(c, W, H, sl, p) {
+    const P = palette(), storia = H > 1500, z = 1 + 0.07 * p, F = S.foto;
+    sfondo(c, W, H, P);
+    if (!F.length) {
+      c.fillStyle = P.soft; c.textAlign = 'center'; c.font = '400 46px Georgia, serif';
+      c.fillText('Scegli le tue foto per iniziare', W / 2, H / 2); return;
+    }
+    const m = sl.modello, ix = sl.idx;
+    if (m === 'foto' && S.stile !== 'elegante') {
+      const bh = storia ? 560 : 340;
+      cover(c, F[ix[0]], 0, 0, W, H - bh, z);
+      logoIn(c, W - 40, storia ? 220 : 40, 0, 64);
+      c.fillStyle = P.accent; c.fillRect(0, H - bh, W, 6);
+      blocco(c, W, H - bh + 6, bh - 6 - (storia ? 200 : 0), P, false);
+    } else if (m === 'foto') {
+      cover(c, F[ix[0]], 0, 0, W, H, z);
+      const g = c.createLinearGradient(0, H * 0.45, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.72)');
+      c.fillStyle = g; c.fillRect(0, H * 0.45, W, H * 0.55);
+      logoIn(c, W - 40, storia ? 220 : 40, 0, 64);
+      const bh = bandaH(storia) - (storia ? 60 : 0); blocco(c, W, H - bh - (storia ? 250 : 20), bh, P, true);
+    } else if (m === 'cornice') {
+      const M = 56, top = storia ? 190 : M, bh = bandaH(storia) - (storia ? 110 : 20);
+      const ph = H - top - bh - (storia ? 150 : 0);
+      cover(c, F[ix[0]], M, top, W - 2 * M, ph, z);
+      c.strokeStyle = P.accent; c.lineWidth = 3; c.strokeRect(M - 14, top - 14, W - 2 * M + 28, ph + 28);
+      logoIn(c, W - M - 24, top + 24, 0, 64);
+      blocco(c, W, top + ph + 10, bh - 10, P, false);
+    } else if (m === 'prima-dopo') {
+      const bh = bandaH(storia), top = storia ? 190 : 0, area = H - bh - top - (storia ? 120 : 0), gap = 10;
+      if (storia || W < H) {
+        // uno sopra l'altro se storia, affiancati se post
+      }
+      if (storia) {
+        const hh = (area - gap) / 2;
+        cover(c, F[ix[0]], 0, top, W, hh, z); cover(c, F[ix[1]], 0, top + hh + gap, W, hh, z);
+        pill(c, 'PRIMA', 36, top + 30, P); pill(c, 'DOPO', 36, top + hh + gap + 30, P);
+      } else {
+        const ww = (W - gap) / 2, ar = H - bh;
+        cover(c, F[ix[0]], 0, 0, ww, ar, z); cover(c, F[ix[1]], ww + gap, 0, ww, ar, z);
+        pill(c, 'PRIMA', 30, 30, P); pill(c, 'DOPO', ww + gap + 30, 30, P);
+      }
+      logoIn(c, W - 24, (storia ? top : 0) + 24, 0, 56);
+      blocco(c, W, H - bh + (storia ? 0 : 90) - (storia ? 120 : 0), bh - (storia ? 0 : 90), P, false);
+    } else if (m === 'collage') {
+      const bh = bandaH(storia) - 40, top = storia ? 190 : 0, area = H - bh - top - (storia ? 120 : 0), g = 10, n = Math.min(4, ix.length);
+      const cella = (k, x, y, w, h) => cover(c, F[ix[k]], x, y, w, h, z);
+      if (n === 2) { if (storia) { const h = (area - g) / 2; cella(0, 0, top, W, h); cella(1, 0, top + h + g, W, h); } else { const w = (W - g) / 2; cella(0, 0, 0, w, area); cella(1, w + g, 0, w, area); } }
+      else if (n === 3) { const h1 = area * 0.58, h2 = area - h1 - g, w = (W - g) / 2; cella(0, 0, top, W, h1); cella(1, 0, top + h1 + g, w, h2); cella(2, w + g, top + h1 + g, w, h2); }
+      else { const w = (W - g) / 2, h = (area - g) / 2; cella(0, 0, top, w, h); cella(1, w + g, top, w, h); cella(2, 0, top + h + g, w, h); cella(3, w + g, top + h + g, w, h); }
+      logoIn(c, W - 24, (storia ? top : 0) + 24, 0, 56);
+      blocco(c, W, H - bh + (storia ? 0 : 70) - (storia ? 120 : 0), bh - (storia ? 0 : 70), P, false);
+    }
+  }
+  function slideStatica() {
+    const n = S.foto.length, mod = MODELLI.find(m => m.id === S.modello);
+    if (S.modello === 'foto' || S.modello === 'cornice') return { modello: S.modello, idx: [0] };
+    return { modello: n >= mod.min ? S.modello : 'foto', idx: S.foto.map((_, i) => i).slice(0, S.modello === 'prima-dopo' ? 2 : 4) };
+  }
+  let prontoFile = null, prontoT = 0;
+  function preparaFile() { clearTimeout(prontoT); prontoFile = null; prontoT = setTimeout(async () => { try { const b = await blobImmagine(); prontoFile = new File([b], nomeFile('jpg'), { type: 'image/jpeg' }); } catch (e) {} }, 350); }
+  function modelloAuto() { if (S.manuale) return; const n = S.foto.length; S.modello = n === 2 ? 'prima-dopo' : (n === 3 || n === 4 ? 'collage' : 'foto'); }
+  function ridisegna() {
+    modelloAuto();
+    const f = fmt(); if (cv.width !== f.w || cv.height !== f.h) { cv.width = f.w; cv.height = f.h; }
+    const mod = MODELLI.find(m => m.id === S.modello);
+    if (S.foto.length < mod.min && S.foto.length > 0) { disegna(ctx, f.w, f.h, { modello: 'foto', idx: [0] }, 0); }
+    else disegna(ctx, f.w, f.h, slideStatica(), 0);
+    aggiornaUi(); preparaFile();
+  }
+
+  // ---------- interfaccia ----------
+  function chips(el, lista, corrente, onPick, disabledFn) {
+    el.innerHTML = '';
+    lista.forEach(o => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'social-chip' + (o.id === corrente ? ' active' : ''); b.textContent = o.nome;
+      if (disabledFn && disabledFn(o)) { b.disabled = true; b.title = 'Servono almeno ' + o.min + ' foto'; }
+      b.addEventListener('click', () => onPick(o.id)); el.appendChild(b);
+    });
+  }
+  function aggiornaUi() {
+    chips($('socialFormati'), FORMATI, S.formato, id => { S.formato = id; ridisegna(); });
+    chips($('socialModelli'), MODELLI, S.modello, id => { S.modello = id; S.manuale = true; ridisegna(); }, o => S.foto.length < o.min);
+    chips($('socialStili'), STILI, S.stile, id => { S.stile = id; S.tema = stile().tema; ridisegna(); });
+    const th = $('socialThumbs'); th.innerHTML = '';
+    S.foto.forEach((c, i) => {
+      const d = document.createElement('div'); d.className = 'social-thumb';
+      const t = document.createElement('canvas'); t.width = 148; t.height = 148; cover(t.getContext('2d'), c, 0, 0, 148, 148, 1); d.appendChild(t);
+      d.insertAdjacentHTML('beforeend', '<span class="n">' + (i + 1) + '</span><button type="button" class="x" aria-label="Togli">×</button><div class="mv"><button type="button" data-d="-1" aria-label="Sposta prima">◀</button><button type="button" data-d="1" aria-label="Sposta dopo">▶</button></div>');
+      d.querySelector('.x').addEventListener('click', () => { S.foto.splice(i, 1); if (S.foto.length < (MODELLI.find(m => m.id === S.modello).min)) { S.modello = 'foto'; S.manuale = false; } ridisegna(); });
+      d.querySelectorAll('.mv button').forEach(b => b.addEventListener('click', () => { const j = i + Number(b.dataset.d); if (j < 0 || j >= S.foto.length) return; [S.foto[i], S.foto[j]] = [S.foto[j], S.foto[i]]; ridisegna(); }));
+      th.appendChild(d);
+    });
+    modal.querySelector('.social-card').classList.toggle('vuoto', !S.foto.length);
+    const ok = S.foto.length > 0 && !occupato;
+    $('socialScarica').disabled = !ok; $('socialVideo').disabled = !ok; $('socialCondividi').disabled = !ok;
+  }
+  function stato(t) { $('socialStatus').textContent = t || ''; }
+  function nomeFile(est) { const d = new Date(), p = n => String(n).padStart(2, '0'); return 'fenice-' + S.formato + '-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + '.' + est; }
+  function salva(blob, nome) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nome; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
+  function blobImmagine() { return new Promise((ok, ko) => cv.toBlob(b => b ? ok(b) : ko(new Error('toBlob')), 'image/jpeg', 0.92)); }
+
+  async function scarica() { try { const b = await blobImmagine(); salva(b, nomeFile('jpg')); stato('Immagine salvata. La trovi tra i download del dispositivo.'); } catch (e) { stato("Non sono riuscita a salvare l'immagine."); } }
+  async function condividi() {
+    const f = prontoFile;
+    if (!navigator.share || !f || !navigator.canShare || !navigator.canShare({ files: [f] })) { stato(navigator.share ? 'Un attimo e riprova.' : 'Qui la condivisione diretta non è disponibile: premi "Scarica immagine" e poi caricala su Instagram o WhatsApp.'); return; }
+    try { await navigator.share({ files: [f] }); stato(''); } catch (e) { if (e && e.name !== 'AbortError') stato('Condivisione non riuscita: usa "Scarica immagine".'); }
+  }
+  async function condividiVideo(blob, nome, tipo) {
+    const f = new File([blob], nome, { type: tipo });
+    if (!navigator.share || !navigator.canShare || !navigator.canShare({ files: [f] })) { stato('Qui la condivisione diretta non è disponibile: premi "Scarica video".'); return; }
+    try { await navigator.share({ files: [f] }); } catch (e) { if (e && e.name !== 'AbortError') stato('Condivisione non riuscita: usa "Scarica video".'); }
+  }
+
+  // ---------- video ----------
+  function diapositive() {
+    const n = S.foto.length;
+    if (S.modello === 'foto' || S.modello === 'cornice') return S.foto.map((_, i) => ({ modello: S.modello, idx: [i] }));
+    return [slideStatica()];
+  }
+  async function creaVideo() {
+    if (occupato || !S.foto.length) return;
+    if (!window.MediaRecorder || !cv.captureStream) { stato('Questo browser non sa creare video: prova da Chrome, Safari o Edge.'); return; }
+    occupato = true; aggiornaUi(); $('socialVideoBox').innerHTML = '';
+    const prefer = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+    const mt = prefer.find(m => MediaRecorder.isTypeSupported(m)) || '';
+    const f = fmt(); if (cv.width !== f.w || cv.height !== f.h) { cv.width = f.w; cv.height = f.h; }
+    const sl = diapositive(), D = sl.length === 1 ? 5000 : 3200, FADE = 700, TOT = sl.length === 1 ? D : D * sl.length;
+    const rec = new MediaRecorder(cv.captureStream(30), mt ? { mimeType: mt, videoBitsPerSecond: 6000000 } : undefined), pezzi = [];
+    rec.ondataavailable = e => { if (e.data && e.data.size) pezzi.push(e.data); };
+    const fine = new Promise(ok => { rec.onstop = ok; });
+    rec.start(250);
+    const t0 = performance.now();
+    await new Promise(ok => {
+      (function giro(now) {
+        const t = Math.min(now - t0, TOT), i = Math.min(sl.length - 1, Math.floor(t / D)), loc = t - i * D;
+        disegna(ctx, f.w, f.h, sl[i], Math.min(1, loc / D));
+        if (i + 1 < sl.length && loc > D - FADE) { ctx.globalAlpha = (loc - (D - FADE)) / FADE; disegna(ctx, f.w, f.h, sl[i + 1], 0); ctx.globalAlpha = 1; }
+        stato('Sto creando il video… ' + Math.round(t / TOT * 100) + '%');
+        if (now - t0 >= TOT) ok(); else requestAnimationFrame(giro);
+      })(performance.now());
+    });
+    rec.stop(); await fine;
+    const tipo = (rec.mimeType || mt || 'video/webm').split(';')[0], est = tipo.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
+    const blob = new Blob(pezzi, { type: tipo });
+    if (videoUrl) URL.revokeObjectURL(videoUrl); videoUrl = URL.createObjectURL(blob);
+    const box = $('socialVideoBox'); box.innerHTML = '<video controls playsinline src="' + videoUrl + '"></video><div class="social-actions" style="margin-top:8px"><button type="button" class="primary small" id="socialVideoSalva">Scarica video</button> <button type="button" class="ghost small" id="socialVideoCondividi">Condividi video</button></div>';
+    $('socialVideoSalva').addEventListener('click', () => salva(blob, nomeFile(est)));
+    $('socialVideoCondividi').addEventListener('click', () => condividiVideo(blob, nomeFile(est), tipo));
+    stato(est === 'mp4' ? 'Video pronto.' : 'Video pronto (formato WebM: per Instagram da PC può servire convertirlo in MP4; da iPad e iPhone esce già MP4).');
+    occupato = false; ridisegna();
+  }
+
+  // ---------- apertura / eventi ----------
+  async function apri() {
+    modal.hidden = false; stato('');
+    try { await Promise.all([document.fonts.load('600 74px "Fraunces"'), document.fonts.load('700 40px "Dancing Script"')]); } catch (e) {}
+    ridisegna();
+  }
+  function chiudi() { modal.hidden = true; }
+  $('socialClose').addEventListener('click', chiudi);
+  modal.addEventListener('click', e => { if (e.target === modal) chiudi(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !modal.hidden) chiudi(); });
+  $('socialAddBtn').addEventListener('click', () => $('socialFile').click());
+  $('socialFile').addEventListener('change', async e => {
+    const files = [...e.target.files].slice(0, 10 - S.foto.length); e.target.value = '';
+    if (!files.length) return; stato('Carico le foto…');
+    for (const f of files) { try { S.foto.push(await caricaFile(f)); } catch (err) { stato('Una foto non si apre: ' + f.name); } }
+    stato(S.foto.length + (S.foto.length === 1 ? ' foto caricata.' : ' foto caricate.')); ridisegna();
+  });
+  [['socialTitolo', 'titolo'], ['socialSotto', 'sotto'], ['socialFirma', 'firma']].forEach(([id, k]) => $(id).addEventListener('input', e => { S[k] = e.target.value; ridisegna(); }));
+  $('socialFirma').value = S.firma;
+  $('socialLogo').addEventListener('change', e => { S.logo = e.target.checked; ridisegna(); });
+  $('socialScarica').addEventListener('click', scarica);
+  $('socialVideo').addEventListener('click', creaVideo);
+  $('socialCondividi').addEventListener('click', condividi);
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-entry="socialEntry"]'); if (b) { e.stopPropagation(); apri(); } }, true);
+  window.apriSocialStudio = apri;
+  aggiornaUi();
+})();
+</script>
+
 </body>
 </html>
