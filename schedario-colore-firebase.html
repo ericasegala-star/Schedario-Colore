@@ -1127,6 +1127,8 @@
   [dir="rtl"] .settings-close { right: auto; left: 14px; }
   .layout > * { min-width: 0; } /* una tabella larga non deve allargare la pagina oltre lo schermo */
   #anagraficaBody { min-width: 0; max-width: 100%; }
+  .anag-top > .mag-menu { flex: 0 0 auto; }
+  .anag-top .mag-menu-panel { left: auto; right: 0; }
   .anag-top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
   .anag-top input[type="text"] { flex: 1 1 200px; min-width: 0; }
   .anag-filtri { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
@@ -2216,7 +2218,7 @@ html::after{content:"";position:fixed;right:0;top:45%;width:130px;height:140px;b
 <script>
 (function () {
   const __T0 = performance.now(); const __marks = {};
-  const APP_BUILD = "2026-12-09.207-firebase"; // numero di versione, mostrato in basso: serve a verificare che si stia usando l'ultima versione pubblicata
+  const APP_BUILD = "2026-12-09.208-firebase"; // numero di versione, mostrato in basso: serve a verificare che si stia usando l'ultima versione pubblicata
   const STORAGE_KEY = "schedario-colore:clienti"; // usata solo per leggere, una volta sola, eventuali dati rimasti da una versione precedente
 
   // --- Schermata "Chi sei?" -----------------------------------------------------
@@ -9703,7 +9705,7 @@ html::after{content:"";position:fixed;right:0;top:45%;width:130px;height:140px;b
           </div>
           <div class="mag-head-actions">
             <div class="mag-menu" id="magMenu">
-              <button type="button" class="primary small" id="magMenuBtn" aria-haspopup="true" aria-expanded="false">☰ Menu ▾</button>
+              <button type="button" class="primary small mag-menu-btn" id="magMenuBtn" aria-haspopup="true" aria-expanded="false">☰ Menu ▾</button>
               <div class="mag-menu-panel" id="magMenuPanel" hidden>
             <div class="mag-menu-group">Fatture</div>
             <button type="button" class="mag-menu-item" id="magazzinoImportBtn">${t('mag.importaFattura', 'Importa da fattura')}</button>
@@ -10478,14 +10480,14 @@ html::after{content:"";position:fixed;right:0;top:45%;width:130px;height:140px;b
   // Menu del Magazzino: si apre/chiude col tasto Menu; si chiude toccando una voce, fuori o con Esc.
   if (!window.__magMenuBound) {
     window.__magMenuBound = true;
-    const chiudiMagMenu = () => { const pn = document.getElementById('magMenuPanel'), bt = document.getElementById('magMenuBtn'); if (pn) pn.hidden = true; if (bt) bt.setAttribute('aria-expanded', 'false'); };
+    const chiudiMenu = () => document.querySelectorAll('.mag-menu-panel').forEach(pn => { pn.hidden = true; const bt = pn.parentNode.querySelector('.mag-menu-btn'); if (bt) bt.setAttribute('aria-expanded', 'false'); });
     document.addEventListener('click', e => {
-      const bt = e.target.closest && e.target.closest('#magMenuBtn');
-      if (bt) { const pn = document.getElementById('magMenuPanel'); const apri = pn.hidden; pn.hidden = !apri; bt.setAttribute('aria-expanded', apri ? 'true' : 'false'); return; }
-      if (e.target.closest && e.target.closest('.mag-menu-item')) { setTimeout(chiudiMagMenu, 0); return; }
-      chiudiMagMenu();
+      const bt = e.target.closest && e.target.closest('.mag-menu-btn');
+      if (bt) { const pn = bt.parentNode.querySelector('.mag-menu-panel'); const apri = pn.hidden; chiudiMenu(); pn.hidden = !apri; bt.setAttribute('aria-expanded', apri ? 'true' : 'false'); return; }
+      if (e.target.closest && e.target.closest('.mag-menu-item')) { setTimeout(chiudiMenu, 0); return; }
+      chiudiMenu();
     });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') chiudiMagMenu(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') chiudiMenu(); });
   }
 
   function bindMagazzinoEvents() {
@@ -13228,9 +13230,14 @@ html::after{content:"";position:fixed;right:0;top:45%;width:130px;height:140px;b
       ${rip.length ? `<div class="anag-avviso"><span>${rip.length} ${rip.length === 1 ? 'nome ha' : 'nomi hanno'} il cognome ripetuto (es. «${escapeHtml(rip[0].c.nome)}» diventerebbe «${escapeHtml(rip[0].nuovo)}»). Si cambia solo il nome: schede e foto restano.</span> <button type="button" class="primary small" id="anagFixNomi">Correggi ${rip.length === 1 ? 'il nome' : 'i ' + rip.length + ' nomi'}</button></div>` : ''}
       <div class="anag-top">
         <input type="text" id="anagCerca" placeholder="Cerca per nome, telefono o email…" value="${escapeHtml(anagTesto)}">
-        <button type="button" class="ghost small" id="anagNuova">+ Nuova cliente</button>
-        <button type="button" class="ghost small" id="anagCsv">Scarica elenco (CSV)</button>
-        <button type="button" class="ghost small" id="anagImporta">Importa elenco (CSV)</button>
+        <div class="mag-menu">
+          <button type="button" class="primary small mag-menu-btn" aria-haspopup="true" aria-expanded="false">☰ Menu ▾</button>
+          <div class="mag-menu-panel" hidden>
+            <button type="button" class="mag-menu-item" id="anagNuova">+ Nuova cliente</button>
+            <button type="button" class="mag-menu-item" id="anagCsv">Scarica elenco (CSV)</button>
+            <button type="button" class="mag-menu-item" id="anagImporta">Importa elenco (CSV)</button>
+          </div>
+        </div>
         <input type="file" id="anagCsvFile" accept=".csv,.txt,text/csv,text/plain" hidden>
       </div>
       <div class="anag-filtri">${filtri.map(([k, l]) => `<button type="button" class="ghost small${anagFiltro === k ? ' attivo' : ''}" data-anag-filtro="${k}">${l}</button>`).join('')}</div>
