@@ -1722,6 +1722,19 @@ html::after{content:"";position:fixed;right:0;top:45%;width:130px;height:140px;b
   .mag-fatture-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
   .mag-fatture-meta { margin: 4px 0 10px; color: var(--ink-soft); font-size: 14px; }
   .mag-fatture-warn { background: #FFF4E0; border-left: 4px solid #D9A441; padding: 8px 12px; border-radius: 6px; margin: 8px 0; font-size: 14px; color: #5B4310; }
+/* Agenda: trascinare per spostare e per allungare */
+  .agenda-col { position: relative; }
+  .agenda-chip { position: relative; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  .agenda-resize { position: absolute; left: 0; right: 0; bottom: 0; height: 14px; cursor: ns-resize; touch-action: none; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 2px; }
+  .agenda-resize::after { content: ''; width: 26px; height: 3px; border-radius: 2px; background: var(--ink-soft); opacity: .45; }
+  .agenda-overlay-blocco { position: absolute; z-index: 4; box-sizing: border-box; padding: 1px 0; }
+  .agenda-overlay-blocco .agenda-chip { height: 100%; box-sizing: border-box; }
+  .agenda-slot-filled[data-sov] .agenda-slot-items { max-width: calc(50% - 4px); }
+  .agenda-chip-trascinata { opacity: .35; }
+  .agenda-chip-ghost { position: fixed; z-index: 3000; pointer-events: none; opacity: .9; box-shadow: 0 8px 22px rgba(0,0,0,.25); transform: scale(1.02); background: var(--paper-raised, #fff); }
+  .agenda-drop-ind { position: absolute; left: 2px; right: 2px; z-index: 5; pointer-events: none; border: 2px dashed var(--berry); background: rgba(160,70,110,.12); border-radius: 8px; font-size: 12px; font-weight: 700; color: var(--berry); padding: 2px 6px; box-sizing: border-box; }
+  .agenda-drop-ind.no { border-color: #B3412F; background: rgba(179,65,47,.14); color: #B3412F; }
+  .agenda-giorno.agenda-drop .numero { outline: 3px solid var(--berry); outline-offset: 2px; }
 /* Servizi: descrizione e foto (si vedono nella prenotazione online) */
   .servizio-field-desc { flex: 1 1 100%; width: 100%; }
   .servizio-field-desc textarea { width: 100%; box-sizing: border-box; resize: vertical; }
@@ -2237,7 +2250,7 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
 <script>
 (function () {
   const __T0 = performance.now(); const __marks = {};
-  const APP_BUILD = "2026-12-21.215-firebase"; // numero di versione, mostrato in basso: serve a verificare che si stia usando l'ultima versione pubblicata
+  const APP_BUILD = "2026-12-30.216-firebase"; // numero di versione, mostrato in basso: serve a verificare che si stia usando l'ultima versione pubblicata
   const STORAGE_KEY = "schedario-colore:clienti"; // usata solo per leggere, una volta sola, eventuali dati rimasti da una versione precedente
 
   // --- Schermata "Chi sei?" -----------------------------------------------------
@@ -8745,11 +8758,11 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
   // Il blocco di un appuntamento: alto quanto il suo tempo di lavorazione (un quarto d'ora = una
   // "riga", come prima), col nome/servizio (o il modulo di modifica, se è quello aperto) che
   // riempiono tutto lo spazio invece di stare solo nella prima riga.
-  function renderAgendaBloccoAppuntamentiHtml(time, items, minutiFine) {
+  function renderAgendaBloccoAppuntamentiHtml(time, items, minutiFine, sov) {
     const classiExtra = agendaClasseBordo(minutiFine);
     const righe = Math.max(1, Math.round((minutiFine - hhmmToMinuti(time)) / 15));
     return `
-      <div class="agenda-slot agenda-slot-filled${classiExtra}" data-time="${time}" data-fine="${minutiToHHMM(minutiFine)}" data-righe="${righe}" style="min-height:${righe * 34}px;height:${righe * 34}px;">
+      <div class="agenda-slot agenda-slot-filled${classiExtra}" data-time="${time}" data-fine="${minutiToHHMM(minutiFine)}" data-righe="${righe}"${sov ? ' data-sov="1"' : ''} style="min-height:${righe * 34}px;height:${righe * 34}px;">
         <div class="agenda-slot-time">${time}</div>
         <div class="agenda-slot-items">
           ${items.map(a => renderAgendaChipHtml(a)).join('')}
@@ -8763,6 +8776,28 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
   function renderAgendaColonnaSlotsHtml(dateISO, operatore, appuntamenti) {
     let html = '';
     let saltaFino = -1;
+    // Appuntamenti che si sovrappongono (Erica, 30/12): quello che inizia dentro un altro non può
+    // stare nella stessa riga, quindi si disegna affiancato (a destra) sopra la colonna.
+    const slotSet = new Set(agendaSlotsVista());
+    const sopra = []; const blocchi = [];
+    { let fineBlocco = -1;
+      Array.from(new Set(appuntamenti.map(a => a.ora))).filter(t => slotSet.has(t)).sort().forEach(t => {
+        if (operatore && assenzaSuSlot(operatore, dateISO, t)) return;
+        const m = hhmmToMinuti(t); const its = appuntamenti.filter(a => a.ora === t);
+        if (m < fineBlocco) { its.forEach(a => sopra.push(a)); return; }
+        const fine = m + Math.max(...its.map(a => appuntamentoDurataLavorazione(a)));
+        blocchi.push({ time: t, inizio: m, fine }); fineBlocco = fine;
+      });
+    }
+    const sovrapposti = new Set();
+    const corsie = []; const sopraOrdinati = sopra.slice().sort((x, y) => hhmmToMinuti(x.ora) - hhmmToMinuti(y.ora));
+    const corsiaDi = new Map();
+    sopraOrdinati.forEach(a => {
+      const s0 = hhmmToMinuti(a.ora), e0 = s0 + appuntamentoDurataLavorazione(a);
+      let c = corsie.findIndex(fineC => fineC <= s0); if (c < 0) { c = corsie.length; corsie.push(0); }
+      corsie[c] = e0; corsiaDi.set(a.id, c);
+      blocchi.forEach(b => { if (s0 < b.fine && b.inizio < e0) sovrapposti.add(b.time); });
+    });
     agendaSlotsVista().forEach(time => {
       const minuti = hhmmToMinuti(time);
       if (minuti < saltaFino) return; // già dentro il blocco di un appuntamento disegnato sopra
@@ -8771,7 +8806,7 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
       if (items.length && !assenza) {
         const durata = Math.max(...items.map(a => appuntamentoDurataLavorazione(a)));
         const minutiFine = minuti + durata;
-        html += renderAgendaBloccoAppuntamentiHtml(time, items, minutiFine);
+        html += renderAgendaBloccoAppuntamentiHtml(time, items, minutiFine, sovrapposti.has(time));
         saltaFino = minutiFine;
         return;
       }
@@ -8799,6 +8834,13 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
       const chiuso = salone === null ? !inTurno : !salone;
       const fuoriTurno = salone === true && !inTurno;
       html += renderAgendaSlotVuotoHtml(time, minuti + 15, { assenza, chiuso, fuoriTurno, operatore, dateISO });
+    });
+    const nCorsie = Math.max(1, corsie.length);
+    sopraOrdinati.forEach(a => {
+      const c = corsiaDi.get(a.id);
+      const top = ((hhmmToMinuti(a.ora) - AGENDA_VISTA_INIZIO_MIN) / 15) * 34;
+      const h = Math.max(1, Math.round(appuntamentoDurataLavorazione(a) / 15)) * 34;
+      html += `<div class="agenda-overlay-blocco" style="top:${top}px;height:${h}px;left:calc(50% + ${c} * (50% / ${nCorsie}));width:calc(50% / ${nCorsie} - 3px);">${renderAgendaChipHtml(a)}</div>`;
     });
     return html;
   }
@@ -11012,6 +11054,173 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
     });
   }
 
+  // ---- Agenda: trascinare per spostare un appuntamento e per allungarlo (Erica, 30/12) ----
+  // Spostare: tieni premuto (col dito) o trascina (col mouse) la targhetta e rilasciala sulla nuova ora,
+  // anche su un'altra colonna (Erica/Sara) o su un altro giorno della striscia in alto. Allungare:
+  // trascina la lineetta in fondo alla targhetta. Il TEMPO DI POSA non cambia mai: si muove o si
+  // allunga solo la lavorazione, e se l'appuntamento fa parte di una combo i pezzi dopo scorrono
+  // insieme. Se due appuntamenti si sovrappongono, in agenda si vedono affiancati.
+  const AGENDA_RIGA_PX = 34;
+  let agendaDragRecente = 0;
+  function agendaGruppo(a) {
+    return a.comboGroupId ? agendaCache.appuntamenti.filter(x => x.comboGroupId === a.comboGroupId) : [a];
+  }
+  // true se i blocchi [inizio, fine) dei membri del gruppo stanno dentro la griglia.
+  function agendaPosizioneValida(gruppo, nuoviBlocchi, data, operatore) {
+    const idGruppo = new Set(gruppo.map(g => g.id));
+    return nuoviBlocchi.every(b => {
+      if (b.inizio < AGENDA_VISTA_INIZIO_MIN || b.fine > AGENDA_VISTA_FINE_MIN) return false;
+      return true; // le sovrapposizioni sono ammesse: in agenda si vedono affiancate
+    });
+  }
+  function bindAgendaDrag() {
+    const grid = document.querySelector('.agenda-grid');
+    if (!grid) return;
+    // la lineetta per allungare, aggiunta a ogni targhetta
+    grid.querySelectorAll('.agenda-chip').forEach(chip => {
+      if (chip.querySelector('.agenda-resize')) return;
+      const h = document.createElement('div'); h.className = 'agenda-resize'; h.title = I('Trascina per allungare', 'Drag to lengthen');
+      chip.appendChild(h);
+    });
+    // dopo un trascinamento il "click" finale non deve aprire l'appuntamento
+    grid.addEventListener('click', e => { if (Date.now() - agendaDragRecente < 500) { e.stopPropagation(); e.preventDefault(); } }, true);
+
+    const quanti = (px) => Math.round(px / AGENDA_RIGA_PX);
+    const cols = () => Array.from(grid.querySelectorAll('.agenda-col'));
+    const colSotto = (x) => cols().find(c => { const r = c.getBoundingClientRect(); return x >= r.left && x < r.right; }) || null;
+    let drag = null;
+
+    function mostraIndicatore(col, topPx, righe, valido, testo) {
+      if (!drag.ind) { drag.ind = document.createElement('div'); drag.ind.className = 'agenda-drop-ind'; }
+      if (drag.ind.parentNode !== col) col.appendChild(drag.ind);
+      drag.ind.style.top = topPx + 'px'; drag.ind.style.height = (righe * AGENDA_RIGA_PX) + 'px';
+      drag.ind.classList.toggle('no', !valido);
+      drag.ind.textContent = testo || '';
+    }
+    function fine(ok) {
+      document.removeEventListener('pointermove', onMove); document.removeEventListener('pointerup', onUp); document.removeEventListener('pointercancel', onCancel);
+      clearTimeout(drag.timer); clearInterval(drag.scroll);
+      if (drag.ghost) drag.ghost.remove(); if (drag.ind) drag.ind.remove();
+      if (drag.chip) drag.chip.classList.remove('agenda-chip-trascinata');
+      document.querySelectorAll('.agenda-giorno.agenda-drop').forEach(b => b.classList.remove('agenda-drop'));
+      if (drag.attivo) agendaDragRecente = Date.now();
+      const d = drag; drag = null;
+      return d;
+    }
+    function onCancel() { fine(false); }
+    function onUp(e) {
+      const d = drag; if (!d) return;
+      if (!d.attivo) { fine(false); return; }
+      calcola(e.clientX, e.clientY);
+      const esito = d.esito; fine(true);
+      if (!esito) return;
+      if (!esito.valido) { agendaNotify(I('Fuori dall\'orario della griglia (7:00–20:00).', 'Outside the grid hours (7:00–20:00).'), true); return; }
+      esito.applica();
+      saveAgenda();
+      renderSheetMantenendoScroll();
+      agendaNotify(esito.messaggio);
+    }
+    function calcola(x, y) {
+      const d = drag; if (!d) return;
+      const a = d.a; const gruppo = d.gruppo; const lav0 = appuntamentoDurataLavorazione(a);
+      const inizio0 = hhmmToMinuti(a.ora);
+      if (d.tipo === 'resize') {
+        const col = d.col; const colTop = col.getBoundingClientRect().top;
+        const topBlocco = d.blocco.getBoundingClientRect().top - colTop;
+        let lav = Math.max(15, quanti(y - (colTop + topBlocco)) * 15);
+        const dur0 = appuntamentoDurata(a); const posa = Math.max(0, dur0 - lav0);
+        const seguenti = gruppo.filter(g => g.id !== a.id && hhmmToMinuti(g.ora) > inizio0);
+        const blocchi = (L) => [{ inizio: inizio0, fine: inizio0 + L }].concat(seguenti.map(g => ({ inizio: hhmmToMinuti(g.ora) + (L - lav0), fine: hhmmToMinuti(g.ora) + (L - lav0) + appuntamentoDurataLavorazione(g) })));
+        const op = appuntamentoOperatore(a);
+        while (lav > 15 && !agendaPosizioneValida(gruppo, blocchi(lav), a.data, op)) lav -= 15; // si ferma al fondo della griglia
+        const valido = agendaPosizioneValida(gruppo, blocchi(lav), a.data, op);
+        mostraIndicatore(col, topBlocco, lav / 15, valido, minutiToHHMM(inizio0) + '–' + minutiToHHMM(inizio0 + lav));
+        d.esito = { valido, messaggio: I('Durata modificata (la posa resta uguale).', 'Duration changed (waiting time unchanged).'), applica: () => {
+          const delta = lav - lav0;
+          a.durataLavorazioneMin = lav; a.durataMin = lav + posa;
+          seguenti.forEach(g => { g.ora = minutiToHHMM(hhmmToMinuti(g.ora) + delta); });
+        } };
+        return;
+      }
+      // spostamento
+      d.ghost.style.left = (x - d.offX) + 'px'; d.ghost.style.top = (y - d.offY) + 'px';
+      document.querySelectorAll('.agenda-giorno.agenda-drop').forEach(b => b.classList.remove('agenda-drop'));
+      const sopra = document.elementFromPoint(x, y);
+      const giorno = sopra && sopra.closest ? sopra.closest('.agenda-giorno') : null;
+      if (giorno) {
+        giorno.classList.add('agenda-drop');
+        if (d.ind && d.ind.parentNode) d.ind.remove();
+        const nuovaData = giorno.dataset.data; const op = appuntamentoOperatore(a);
+        const blocchi = gruppo.map(g => ({ inizio: hhmmToMinuti(g.ora), fine: hhmmToMinuti(g.ora) + appuntamentoDurataLavorazione(g) }));
+        const valido = agendaPosizioneValida(gruppo, blocchi, nuovaData, op);
+        d.esito = { valido, messaggio: I('Spostato al ', 'Moved to ') + fmtDateISOLong(nuovaData) + '.', applica: () => { gruppo.forEach(g => { g.data = nuovaData; }); } };
+        return;
+      }
+      const col = colSotto(x) || d.colUltima || d.col; d.colUltima = col;
+      const colTop = col.getBoundingClientRect().top;
+      let riga = quanti((y - d.offY) - colTop);
+      let inizio = AGENDA_VISTA_INIZIO_MIN + riga * 15;
+      inizio = Math.max(AGENDA_VISTA_INIZIO_MIN, Math.min(AGENDA_VISTA_FINE_MIN - lav0, inizio));
+      const delta = inizio - inizio0; const op = col.dataset.operatore || appuntamentoOperatore(a);
+      const blocchi = gruppo.map(g => ({ inizio: hhmmToMinuti(g.ora) + delta, fine: hhmmToMinuti(g.ora) + delta + appuntamentoDurataLavorazione(g) }));
+      const valido = agendaPosizioneValida(gruppo, blocchi, a.data, op);
+      mostraIndicatore(col, ((inizio - AGENDA_VISTA_INIZIO_MIN) / 15) * AGENDA_RIGA_PX, lav0 / 15, valido, minutiToHHMM(inizio));
+      d.esito = { valido, messaggio: I('Appuntamento spostato.', 'Appointment moved.'), applica: () => {
+        gruppo.forEach(g => { g.ora = minutiToHHMM(hhmmToMinuti(g.ora) + delta); if (op !== appuntamentoOperatore(g)) g.operatore = op; });
+      } };
+    }
+    function attiva(x, y) {
+      const d = drag; if (!d || d.attivo) return;
+      d.attivo = true;
+      if (navigator.vibrate) { try { navigator.vibrate(15); } catch (e) { /* non su tutti i telefoni */ } }
+      if (d.tipo === 'move') {
+        const r = d.chip.getBoundingClientRect();
+        d.ghost = d.chip.cloneNode(true); d.ghost.classList.add('agenda-chip-ghost');
+        d.ghost.style.width = r.width + 'px'; d.ghost.style.height = r.height + 'px';
+        document.body.appendChild(d.ghost);
+        d.offX = d.x0 - r.left; d.offY = d.y0 - d.blocco.getBoundingClientRect().top;
+        d.chip.classList.add('agenda-chip-trascinata');
+      }
+      d.scroll = setInterval(() => {
+        const r = grid.getBoundingClientRect();
+        if (d.y < r.top + 50) grid.scrollTop -= 14; else if (d.y > r.bottom - 50) grid.scrollTop += 14; else return;
+        calcola(d.x, d.y);
+      }, 30);
+      calcola(x, y);
+    }
+    function onMove(e) {
+      const d = drag; if (!d) return;
+      d.x = e.clientX; d.y = e.clientY;
+      if (!d.attivo) {
+        const dist = Math.hypot(e.clientX - d.x0, e.clientY - d.y0);
+        if (d.touch && dist > 8) { fine(false); return; }       // col dito: si sta scorrendo la pagina
+        if (!d.touch && dist > 5) attiva(e.clientX, e.clientY);
+        return;
+      }
+      e.preventDefault();
+      calcola(e.clientX, e.clientY);
+    }
+    function parti(e, tipo) {
+      if (drag || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      const chip = e.target.closest('.agenda-chip'); if (!chip) return;
+      if (e.target.closest('.agenda-chip-edit') && tipo === 'move') return;
+      const a = agendaCache.appuntamenti.find(x => x.id === chip.dataset.id); if (!a) return;
+      const blocco = chip.closest('.agenda-slot-filled, .agenda-overlay-blocco'); const col = chip.closest('.agenda-col'); if (!blocco || !col) return;
+      drag = { tipo, a, gruppo: agendaGruppo(a), chip, blocco, col, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, touch: e.pointerType !== 'mouse', attivo: false };
+      document.addEventListener('pointermove', onMove, { passive: false }); document.addEventListener('pointerup', onUp); document.addEventListener('pointercancel', onCancel);
+      if (tipo === 'resize') { e.preventDefault(); attiva(e.clientX, e.clientY); }
+      else if (drag.touch) drag.timer = setTimeout(() => attiva(drag.x, drag.y), 350);
+    }
+    grid.addEventListener('pointerdown', e => { parti(e, e.target.closest('.agenda-resize') ? 'resize' : 'move'); });
+    grid.addEventListener('contextmenu', e => { if (e.target.closest('.agenda-chip') && drag) e.preventDefault(); });
+    // col dito, una volta partito il trascinamento la pagina non deve scorrere
+    if (!window.__agendaTouchBlock) {
+      window.__agendaTouchBlock = true;
+      document.addEventListener('touchmove', e => { if (window.__agendaDragAttivo && window.__agendaDragAttivo()) e.preventDefault(); }, { passive: false });
+    }
+    window.__agendaDragAttivo = () => !!(drag && drag.attivo);
+  }
+
   function bindAgendaEvents() {
     const pillMese = document.querySelector('.agenda-mese-pill');
     if (pillMese) {
@@ -11246,6 +11455,7 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
     document.querySelectorAll('.agenda-close-edit').forEach(btn => {
       btn.addEventListener('click', () => { agendaEditingId = null; renderSheetMantenendoScroll(); });
     });
+    bindAgendaDrag();
   }
 
   // ---- "Turni di lavoro": per ogni giorno della settimana, chi lavora e con quale orario ----
@@ -14427,6 +14637,7 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
   const H = window.__salone; if (!H) return;
   const I = H.I, esc = H.esc;
   const GUIDA = [
+    ['Agenda: spostare e allungare', 'agenda spostare allungare trascinare appuntamento durata posa', "In Agenda tieni premuto (col telefono) o trascina (col computer) un appuntamento per spostarlo: puoi lasciarlo su un'altra ora, su un'altra colonna o sul giorno nella striscia in alto. Per allungarlo trascina la lineetta in fondo. Il tempo di posa resta uguale e, se è una combo, i pezzi dopo scorrono insieme. Se si sovrappone a un altro appuntamento non lo accetta."],
     ['Aprire le sezioni', 'home sezioni aprire menu tecnico tricologo indietro', "Dalla Home scegli Tecnico o Tricologo in alto; le sezioni in comune (Magazzino, Anagrafica clienti, Catalogo, Lista d'attesa, Compleanni, Incassi...) sono i tasti in fondo. Ogni sezione ha in alto il tasto ← Indietro che riporta alla Home."],
     ['Nuova scheda cliente', 'nuova scheda cliente creare aggiungere scheda colore', 'In alto tocca "+ Nuova scheda", scrivi il nome della cliente (se è già in Anagrafica compare il suggerimento) e compila la scheda. Si salva da sola.'],
     ['Anagrafica clienti', 'anagrafica clienti telefono consenso nascita ricontattare rubrica', 'In Anagrafica trovi tutte le clienti con telefono, data di nascita e consenso. Il tasto Menu in alto permette di aggiungere una cliente nuova, scaricare l\'elenco (CSV) o importarlo. I filtri mostrano chi è da ricontattare o senza consenso.'],
