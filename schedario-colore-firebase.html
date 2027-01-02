@@ -1188,6 +1188,8 @@
   .settings-op-foto { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
   .settings-op-riga { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .settings-op-avatar { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; flex: none; color: #fff; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+  .settings-op-online { flex-basis: 100%; display: flex; align-items: center; gap: 8px; font-size: 14px; margin: 0 0 0 50px; color: var(--ink-soft); cursor: pointer; }
+  .settings-op-online input { width: 18px; height: 18px; margin: 0; accent-color: var(--berry); }
   .settings-op-nome { flex: 1 1 100px; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .agenda-col-avatar { object-fit: cover; }
   .settings-logo-preview {
@@ -2250,7 +2252,7 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
 <script>
 (function () {
   const __T0 = performance.now(); const __marks = {};
-  const APP_BUILD = "2026-12-30.216-firebase"; // numero di versione, mostrato in basso: serve a verificare che si stia usando l'ultima versione pubblicata
+  const APP_BUILD = "2027-01-02.217-firebase"; // numero di versione, mostrato in basso: serve a verificare che si stia usando l'ultima versione pubblicata
   const STORAGE_KEY = "schedario-colore:clienti"; // usata solo per leggere, una volta sola, eventuali dati rimasti da una versione precedente
 
   // --- Schermata "Chi sei?" -----------------------------------------------------
@@ -4347,6 +4349,12 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
     return l.length ? l : OPERATRICI_DEFAULT;
   }
   function primaOperatrice() { return elencoOperatrici()[0]; }
+  // "Prenotabile online" (Impostazioni → operatrici): se è tolta, l'operatrice resta in agenda, nei turni
+  // e nelle assenze, ma non compare nella pagina di prenotazione e "Qualsiasi" non le assegna appuntamenti.
+  function operatricePrenotabileOnline(op) {
+    const l = (typeof appSettingsCache !== 'undefined' && appSettingsCache && appSettingsCache.operatriciNonOnline) || [];
+    return l.indexOf(op) < 0;
+  }
   function defaultAgendaTurni() {
     return {
       Erica: { 2: [8 * 60 + 30, 15 * 60 + 30], 3: [8 * 60 + 30, 15 * 60 + 30], 4: [8 * 60 + 30, 19 * 60], 5: [8 * 60 + 30, 19 * 60], 6: [8 * 60, 18 * 60] },
@@ -5134,7 +5142,7 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
       generatoAt: Date.now(),
       paese: paeseCorrente(),
       // solo le operatrici dell'elenco attuale (Impostazioni): i nomi vecchi non devono comparire online
-      turni: Object.fromEntries(elencoOperatrici().filter(op => agendaTurniCache[op]).map(op => [op, agendaTurniCache[op]])),
+      turni: Object.fromEntries(elencoOperatrici().filter(op => agendaTurniCache[op] && operatricePrenotabileOnline(op)).map(op => [op, agendaTurniCache[op]])),
       servizi: serviziOnline,
       occupati: occupati,
       assenze: assenzePubbliche
@@ -5460,7 +5468,7 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
         : '<span class="settings-op-avatar" style="background:' + operatoreColore(op) + ';">' + escapeHtml(String(op || '?').trim().charAt(0).toUpperCase()) + '</span>';
       return '<div class="settings-op-riga">' + av + '<span class="settings-op-nome">' + escapeHtml(op) + '</span>' +
         '<button type="button" class="ghost small settings-op-carica" data-op="' + escapeHtml(op) + '">' + (foto ? "Cambia foto" : "Carica foto") + '</button>' +
-        (foto ? '<button type="button" class="ghost small settings-op-togli" data-op="' + escapeHtml(op) + '">' + "Togli" + '</button>' : '') + '</div>';
+        (foto ? '<button type="button" class="ghost small settings-op-togli" data-op="' + escapeHtml(op) + '">' + "Togli" + '</button>' : '') + '<label class="settings-op-online"><input type="checkbox" class="settings-op-online-chk" data-op="' + escapeHtml(op) + '"' + (operatricePrenotabileOnline(op) ? ' checked' : '') + '> ' + "Prenotabile online" + '</label>' + '</div>';
     }).join('');
   }
   // Ritaglia al centro in un quadrato e riduce (160px, JPEG): resta leggera nei dati condivisi.
@@ -5832,6 +5840,7 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
           paese: aspettoData.paese || null,
           operatrici: (aspettoData.operatrici && aspettoData.operatrici.length) ? aspettoData.operatrici : null,
           operatriciFoto: aspettoData.operatriciFoto || null,
+          operatriciNonOnline: (aspettoData.operatriciNonOnline && aspettoData.operatriciNonOnline.length) ? aspettoData.operatriciNonOnline : null,
           orariSalone: aspettoData.orariSalone || null,
           contattoAssistenza: aspettoData.contattoAssistenza || null,
           linkRecensioni: aspettoData.linkRecensioni || null,
@@ -13746,6 +13755,13 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
     const inp = document.getElementById('settingsOpFotoInput');
     if (!box || !inp) return;
     let opScelta = null;
+    box.addEventListener('change', (e) => {
+      const k = e.target.closest('.settings-op-online-chk');
+      if (!k) return;
+      const nomi = (appSettingsCache.operatriciNonOnline || []).filter(n => n !== k.dataset.op);
+      if (!k.checked) nomi.push(k.dataset.op);
+      saveSettings({ operatriciNonOnline: nomi.length ? nomi : null }).then(() => { try { pubblicaDisponibilitaOnline(); renderSheetMantenendoScroll(); } catch (er) {} });
+    });
     box.addEventListener('click', (e) => {
       const c = e.target.closest('.settings-op-carica');
       const t = e.target.closest('.settings-op-togli');
@@ -13926,7 +13942,7 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
     salvaLinee(lista, true);
   });
   document.getElementById('settingsResetBtn').addEventListener('click', () => {
-    saveSettings({ operatriciFoto: null, orariSalone: null, nome: null, logo: null, colore: null, font: null, indirizzo: null, telefono: null, mesiRicontatto: null, mesiCancellazione: null, paese: null, operatrici: null, contattoAssistenza: null, linkRecensioni: null })
+    saveSettings({ operatriciFoto: null, operatriciNonOnline: null, orariSalone: null, nome: null, logo: null, colore: null, font: null, indirizzo: null, telefono: null, mesiRicontatto: null, mesiCancellazione: null, paese: null, operatrici: null, contattoAssistenza: null, linkRecensioni: null })
       .then(ok => { if (ok) notifyTop('Aspetto ripristinato.'); });
   });
   // Lingua (Erica, 19/10): scelta per dispositivo, salvata solo in locale (non su Firestore,

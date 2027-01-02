@@ -853,7 +853,7 @@ button.primary {
     });
     if (operatriciAttive().length > 1) {
       const bq = document.createElement('button');
-      bq.type = 'button'; bq.className = 'op-btn'; bq.textContent = L('Qualsiasi', 'Any', 'Будь-хто');
+      bq.type = 'button'; bq.className = 'op-btn'; bq.dataset.q = '1'; bq.textContent = L('Qualsiasi', 'Any', 'Будь-хто');
       bq.addEventListener('click', () => {
         operatoreScelto = QUALSIASI;
         opCont.querySelectorAll('.op-btn').forEach(b => b.classList.toggle('scelto', b === bq));
@@ -984,8 +984,10 @@ button.primary {
     const sel = document.getElementById('selServizio');
     sel.value = mia.s; if (sel.value !== mia.s) sel.value = '';
     servizioScelto = (disp.servizi || []).find(x => x.id === sel.value) || null;
-    operatoreScelto = mia.op;
-    document.querySelectorAll('#opScelta .op-btn').forEach(b => b.classList.toggle('scelto', b.textContent === (NOME_OPERATORE[mia.op] || mia.op)));
+    // se l'operatrice di quell'appuntamento non è più prenotabile online, si cambia orario con "Qualsiasi"
+    const opOnline = !!(disp.turni && disp.turni[mia.op]);
+    operatoreScelto = opOnline ? mia.op : QUALSIASI;
+    document.querySelectorAll('#opScelta .op-btn').forEach(b => b.classList.toggle('scelto', b.dataset.q ? !opOnline : b.textContent === (NOME_OPERATORE[mia.op] || mia.op)));
     const sd = document.getElementById('selData');
     sd.value = mia.d >= sd.min ? mia.d : sd.min;
     aggiornaOrari();
