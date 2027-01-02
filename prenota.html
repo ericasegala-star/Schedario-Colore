@@ -75,6 +75,9 @@
   .contatti { margin-top: 34px; text-align: center; font-size: 14px; }
   .contatti { display: flex; justify-content: center; gap: 14px; }
   .contatti a { width: 44px; height: 44px; border-radius: 50%; background: var(--berry); color: #fff; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; transition: transform .15s, opacity .15s; }
+  .salva-pag { margin: 18px 0 0; background: rgba(255,255,255,.6); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; font-size: 14px; line-height: 1.45; }
+  .salva-pag summary { cursor: pointer; font-weight: 600; color: var(--berry); }
+  .salva-pag p { margin: 8px 0 0; }
   .recensione { margin: 16px 0 0; text-align: center; font-size: 14px; }
   .recensione a { color: var(--berry); font-weight: 600; text-decoration: none; }
   .recensione a::before { content: '★ '; }
@@ -232,6 +235,7 @@ button.primary {
   </div>
 
   <div class="contatti" id="contatti" hidden></div>
+  <details class="salva-pag" id="boxSalva" hidden></details>
   <p class="recensione" id="recensione" hidden><a id="recensioneLink" href="#" target="_blank" rel="noopener">Lascia una recensione su Google</a></p>
 
   <p class="aggiornato" id="aggiornatoTxt"></p>
@@ -843,6 +847,17 @@ button.primary {
   }
 
   let offertaScelta = null;
+  function disegnaSalva() {
+    const box = document.getElementById('boxSalva'); if (!box) return;
+    box.innerHTML = '';
+    const sm = document.createElement('summary'); sm.textContent = '📲 ' + L('Salva questa pagina sul telefono', 'Save this page on your phone', 'Збережіть цю сторінку на телефоні'); box.appendChild(sm);
+    const r = (t) => { const p = document.createElement('p'); p.textContent = t; box.appendChild(p); };
+    r(L('Non è un\'app da scaricare: per prenotare basta riaprire questo link. Se vuoi, mettilo come icona sulla schermata Home:', 'It is not an app to download: just open this link whenever you want to book. If you like, add it as an icon on your Home screen:', 'Це не застосунок для завантаження: щоб забронювати, просто відкрийте це посилання. За бажанням додайте його на головний екран:'));
+    r('iPhone: ' + L('tocca Condividi (il quadrato con la freccia), poi «Aggiungi a Home».', 'tap Share (the square with the arrow), then “Add to Home Screen”.', 'торкніться «Поділитися», потім «На початковий екран».'));
+    r('Android: ' + L('tocca i tre puntini in alto, poi «Aggiungi a schermata Home».', 'tap the three dots at the top, then “Add to Home screen”.', 'торкніться трьох крапок угорі, потім «Додати на головний екран».'));
+    r(L('Se hai aperto il link da Instagram, aprilo prima nel browser (tre puntini, «Apri nel browser»).', 'If you opened this link from Instagram, open it in your browser first (three dots, “Open in browser”).', 'Якщо ви відкрили посилання в Instagram, спершу відкрийте його в браузері (три крапки, «Відкрити в браузері»).'));
+    box.hidden = false;
+  }
   function servizioVirtuale(id) { const o = (disp.offerte || []).find(x => 'offerta:' + x.id === id && x.durataMin > 0); return o ? { id: id, nome: o.titolo, durataMin: o.durataMin, tempoLavorazione: 0 } : null; }
   function disegnaOfferte() {
     const box = document.getElementById('boxOfferte'); if (!box) return;
@@ -896,6 +911,7 @@ button.primary {
   }
   function inizializza() {
     disegnaOfferte();
+    disegnaSalva();
     const selServizio = document.getElementById('selServizio');
     (disp.servizi || []).forEach(s => {
       const opt = document.createElement('option');
