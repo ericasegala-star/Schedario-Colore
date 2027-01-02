@@ -1732,6 +1732,10 @@ html::after{content:"";position:fixed;right:0;top:45%;width:130px;height:140px;b
   .agenda-overlay-blocco { position: absolute; z-index: 4; box-sizing: border-box; padding: 1px 0; }
   .agenda-overlay-blocco .agenda-chip { height: 100%; box-sizing: border-box; }
   .agenda-slot-filled[data-sov] .agenda-slot-items { max-width: calc(50% - 4px); }
+  /* Agenda a tutta pagina */
+  .agenda-espandi-btn { margin-left: auto; }
+  .home-agenda.agenda-espansa { position: fixed; inset: 0; z-index: 900; background: var(--paper); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 14px 16px calc(18px + env(safe-area-inset-bottom)); margin: 0; border-radius: 0; }
+  .home-agenda.agenda-espansa .agenda-grid { max-height: calc(100vh - 230px); max-height: calc(100dvh - 230px); min-height: 300px; }
   .agenda-chip-trascinata { opacity: .35; }
   .agenda-chip-ghost { position: fixed; z-index: 3000; pointer-events: none; opacity: .9; box-shadow: 0 8px 22px rgba(0,0,0,.25); transform: scale(1.02); background: var(--paper-raised, #fff); }
   .agenda-drop-ind { position: absolute; left: 2px; right: 2px; z-index: 5; pointer-events: none; border: 2px dashed var(--berry); background: rgba(160,70,110,.12); border-radius: 8px; font-size: 12px; font-weight: 700; color: var(--berry); padding: 2px 6px; box-sizing: border-box; }
@@ -2252,7 +2256,7 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
 <script>
 (function () {
   const __T0 = performance.now(); const __marks = {};
-  const APP_BUILD = "2027-01-02.217-firebase"; // numero di versione, mostrato in basso: serve a verificare che si stia usando l'ultima versione pubblicata
+  const APP_BUILD = "2027-01-02.218-firebase"; // numero di versione, mostrato in basso: serve a verificare che si stia usando l'ultima versione pubblicata
   const STORAGE_KEY = "schedario-colore:clienti"; // usata solo per leggere, una volta sola, eventuali dati rimasti da una versione precedente
 
   // --- Schermata "Chi sei?" -----------------------------------------------------
@@ -11230,6 +11234,33 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
     window.__agendaDragAttivo = () => !!(drag && drag.attivo);
   }
 
+  // ---- Agenda a tutta pagina (Erica, 2/1): un tasto per espandere e uno per tornare com'era ----
+  let agendaEspansa = false;
+  function bindAgendaEspandi() {
+    document.querySelectorAll('.home-agenda').forEach(box => {
+      const head = box.querySelector('.home-agenda-head'); if (!head) return;
+      let btn = head.querySelector('.agenda-espandi-btn');
+      if (!btn) {
+        btn = document.createElement('button'); btn.type = 'button'; btn.className = 'ghost small agenda-espandi-btn';
+        head.appendChild(btn);
+        btn.addEventListener('click', () => { agendaEspansa = !agendaEspansa; applica(); });
+      }
+      function applica() {
+        box.classList.toggle('agenda-espansa', agendaEspansa);
+        btn.textContent = agendaEspansa ? '⤡ ' + 'Riduci' : '⤢ ' + 'Espandi';
+        btn.setAttribute('aria-pressed', agendaEspansa ? 'true' : 'false');
+        if (agendaEspansa) { const g = box.querySelector('.agenda-grid'); if (g && !g.dataset.scrollato) { g.dataset.scrollato = '1'; } }
+      }
+      applica();
+    });
+    if (!window.__agendaEscBound) {
+      window.__agendaEscBound = true;
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && agendaEspansa) { agendaEspansa = false; document.querySelectorAll('.home-agenda').forEach(b => { b.classList.remove('agenda-espansa'); const x = b.querySelector('.agenda-espandi-btn'); if (x) x.textContent = '⤢ ' + 'Espandi'; }); }
+      });
+    }
+  }
+
   function bindAgendaEvents() {
     const pillMese = document.querySelector('.agenda-mese-pill');
     if (pillMese) {
@@ -11465,6 +11496,7 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
       btn.addEventListener('click', () => { agendaEditingId = null; renderSheetMantenendoScroll(); });
     });
     bindAgendaDrag();
+    bindAgendaEspandi();
   }
 
   // ---- "Turni di lavoro": per ogni giorno della settimana, chi lavora e con quale orario ----
