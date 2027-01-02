@@ -129,6 +129,17 @@ button.primary {
 .errore { background: rgba(251,234,234,.7); }
 .contatti a { box-shadow: 0 6px 16px rgba(122,59,86,.3), inset 0 1px 0 rgba(255,255,255,.45); }
   /* Descrizione e foto del servizio scelto */
+  .offerte { margin: 0 0 18px; }
+  .offerte h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--berry); font-weight: 600; margin: 0 0 8px; }
+  .offerta { display: block; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; background: rgba(255,255,255,.7); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin: 0 0 8px; }
+  .offerta strong { display: block; font-size: 16px; }
+  .offerta .of-prezzo { color: var(--berry); font-weight: 600; font-size: 14px; }
+  .offerta .of-desc { display: block; font-size: 14px; line-height: 1.4; margin-top: 4px; white-space: pre-line; }
+  .offerta .of-scad { display: block; font-size: 12px; opacity: .7; margin-top: 4px; }
+  .offerta .of-info { display: inline-block; margin-top: 6px; font-size: 13px; color: var(--berry); font-weight: 600; text-decoration: underline; cursor: pointer; }
+  .offerta .of-regole { display: block; margin-top: 6px; padding: 8px 10px; font-size: 13px; line-height: 1.45; white-space: pre-line; background: rgba(255,255,255,.75); border-radius: 8px; border: 1px dashed var(--line); }
+  .offerta .of-regole[hidden] { display: none; }
+  .offerta.scelta { border-color: var(--berry); background: var(--berry-soft); box-shadow: 0 0 0 1px var(--berry) inset; }
   .desc-servizio { margin-top: 12px; font-size: 15px; line-height: 1.5; }
   .desc-servizio p { margin: 0 0 10px; white-space: pre-line; }
   .desc-foto { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
@@ -165,6 +176,8 @@ button.primary {
   <form id="formPrenota" hidden>
     <div id="erroreBox" class="errore" hidden></div>
     <p class="hint" id="modificaIntro" hidden style="margin: 0 0 16px;">Stai modificando la tua prenotazione: cambia servizio, giorno o orario e conferma. <a href="#" id="annullaModifica">Lascia com'è</a></p>
+
+    <div id="boxOfferte" class="offerte" hidden></div>
 
     <fieldset>
       <legend>Servizio</legend>
@@ -683,6 +696,7 @@ button.primary {
   let db = null;
   let servizioScelto = null;
   let operatoreScelto = null;
+  let opUnica = null;
   let slotScelto = null;
   // Prenotazioni "appena fatte" da altre persone, non ancora riprese dall'app vera (le operatrici
   // devono riaprirla perché diventino appuntamenti definitivi): si bloccano comunque subito qui,
@@ -827,7 +841,52 @@ button.primary {
     box.hidden = false;
   }
 
+  let offertaScelta = null;
+  function disegnaOfferte() {
+    const box = document.getElementById('boxOfferte'); if (!box) return;
+    const lista = (disp.offerte || []).filter(o => o && o.titolo);
+    if (!lista.length) { box.hidden = true; return; }
+    box.innerHTML = '';
+    const h = document.createElement('h2'); h.textContent = L('Offerte del momento', 'Current offers', 'Пропозиції місяця'); box.appendChild(h);
+    lista.forEach(o => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'offerta';
+      const t = document.createElement('strong'); t.textContent = o.titolo; b.appendChild(t);
+      if (o.prezzoTxt) { const pz = document.createElement('span'); pz.className = 'of-prezzo'; pz.textContent = o.prezzoTxt; b.appendChild(pz); }
+      if (o.descrizione) { const d = document.createElement('span'); d.className = 'of-desc'; d.textContent = o.descrizione; b.appendChild(d); }
+      if (o.regole) {
+        const info = document.createElement('span'); info.className = 'of-info'; info.setAttribute('role', 'button'); info.tabIndex = 0;
+        info.textContent = 'ⓘ ' + L('Come funziona', 'How it works', 'Як це працює');
+        const rg = document.createElement('span'); rg.className = 'of-regole'; rg.textContent = o.regole; rg.hidden = true;
+        const apri = (ev) => { ev.stopPropagation(); ev.preventDefault(); rg.hidden = !rg.hidden; };
+        info.addEventListener('click', apri); info.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') apri(ev); });
+        b.appendChild(info); b.appendChild(rg);
+      }
+      if (o.al) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(o.al); if (m) { const sc = document.createElement('span'); sc.className = 'of-scad'; sc.textContent = L('Fino al ', 'Until ', 'До ') + m[3] + '/' + m[2] + '/' + m[1]; b.appendChild(sc); } }
+      if (offertaScelta && offertaScelta.id === o.id) b.classList.add('scelta');
+      b.addEventListener('click', () => {
+        offertaScelta = (offertaScelta && offertaScelta.id === o.id) ? null : o;
+        box.querySelectorAll('.offerta').forEach(x => x.classList.toggle('scelta', x === b && !!offertaScelta));
+        // Offerta con servizio collegato: niente scelta del servizio, si va dritti a giorno e orario.
+        const sel = document.getElementById('selServizio'), fsS = sel.closest('fieldset');
+        const sv = offertaScelta && offertaScelta.servizioId && (disp.servizi || []).find(x => x.id === offertaScelta.servizioId);
+        if (sv) {
+          sel.value = sv.id; sel.dispatchEvent(new Event('change'));
+          if (fsS) fsS.hidden = true;
+          const fd = document.getElementById('selData').closest('fieldset'); if (fd && fd.scrollIntoView) setTimeout(() => fd.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+        } else {
+          if (fsS) fsS.hidden = false;
+          if (!offertaScelta) { sel.value = ''; sel.dispatchEvent(new Event('change')); }
+        }
+      });
+      box.appendChild(b);
+    });
+    const hint = document.createElement('p'); hint.className = 'hint'; hint.style.margin = '0';
+    hint.textContent = L('Tocca un\'offerta per sceglierla, poi prenota qui sotto.', 'Tap an offer to choose it, then book below.', 'Торкніться пропозиції, щоб обрати її, а потім забронюйте нижче.');
+    box.appendChild(hint);
+    box.hidden = false;
+  }
   function inizializza() {
+    disegnaOfferte();
     const selServizio = document.getElementById('selServizio');
     (disp.servizi || []).forEach(s => {
       const opt = document.createElement('option');
@@ -862,6 +921,15 @@ button.primary {
       opCont.appendChild(bq);
     }
 
+    // Una sola operatrice prenotabile online: "Con chi" non serve, si sceglie da sola e il campo sparisce.
+    // Se ne tornano più di una (spunta "Prenotabile online"), ricompare da solo.
+    { const unici = opCont.querySelectorAll('.op-btn:not([data-q])');
+      if (unici.length === 1 && !opCont.querySelector('[data-q]')) {
+        opUnica = Object.keys(disp.turni || {}).filter(op => Object.keys(disp.turni[op] || {}).length > 0)[0];
+        operatoreScelto = opUnica; unici[0].classList.add('scelto');
+        const fsOp = opCont.closest('fieldset'); if (fsOp) fsOp.hidden = true;
+      } }
+
     const selData = document.getElementById('selData');
     const oggi = new Date();
     const max = new Date(oggi.getTime() + 60 * 24 * 60 * 60 * 1000);
@@ -884,7 +952,7 @@ button.primary {
       if (!modifica && !document.getElementById('campoConsenso').checked) return;
       const nome = modifica ? mia.n : document.getElementById('campoNome').value.trim();
       const telefono = modifica ? mia.t : document.getElementById('campoTelefono').value.trim();
-      const note = modifica ? '' : document.getElementById('campoNote').value.trim();
+      const note = modifica ? '' : ((offertaScelta ? '[' + L('Offerta', 'Offer', 'Пропозиція') + ': ' + offertaScelta.titolo + '] ' : '') + document.getElementById('campoNote').value.trim()).trim();
       const data = document.getElementById('selData').value;
       const scelta = operatoreScelto, slot = slotScelto, servizio = servizioScelto;
       let operatore = scelta;
@@ -978,6 +1046,7 @@ button.primary {
     modifica = true;
     document.getElementById('tuaBox').hidden = true;
     document.getElementById('modificaIntro').hidden = false;
+    { const bo = document.getElementById('boxOfferte'); if (bo) bo.hidden = true; const fsS = document.getElementById('selServizio').closest('fieldset'); if (fsS) fsS.hidden = false; offertaScelta = null; }
     document.getElementById('fieldsetContatto').hidden = true;
     document.getElementById('btnInvia').textContent = T('Conferma modifica');
     nascondiErrore();
@@ -986,7 +1055,7 @@ button.primary {
     servizioScelto = (disp.servizi || []).find(x => x.id === sel.value) || null;
     // se l'operatrice di quell'appuntamento non è più prenotabile online, si cambia orario con "Qualsiasi"
     const opOnline = !!(disp.turni && disp.turni[mia.op]);
-    operatoreScelto = opOnline ? mia.op : QUALSIASI;
+    operatoreScelto = opOnline ? mia.op : (opUnica || QUALSIASI);
     document.querySelectorAll('#opScelta .op-btn').forEach(b => b.classList.toggle('scelto', b.dataset.q ? !opOnline : b.textContent === (NOME_OPERATORE[mia.op] || mia.op)));
     const sd = document.getElementById('selData');
     sd.value = mia.d >= sd.min ? mia.d : sd.min;
@@ -996,6 +1065,7 @@ button.primary {
     modifica = false;
     document.getElementById('modificaIntro').hidden = true;
     document.getElementById('btnInvia').textContent = T('Richiedi appuntamento');
+    disegnaOfferte();
     document.getElementById('btnInvia').disabled = true;
     document.getElementById('fieldsetOrario').hidden = true;
     mostraTua();

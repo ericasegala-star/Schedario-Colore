@@ -2287,7 +2287,7 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
 <script>
 (function () {
   const __T0 = performance.now(); const __marks = {};
-  const APP_BUILD = "2027-01-02.223-firebase"; // numero di versione, mostrato in basso: serve a verificare che si stia usando l'ultima versione pubblicata
+  const APP_BUILD = "2027-01-02.226-firebase"; // numero di versione, mostrato in basso: serve a verificare che si stia usando l'ultima versione pubblicata
   const STORAGE_KEY = "schedario-colore:clienti"; // usata solo per leggere, una volta sola, eventuali dati rimasti da una versione precedente
 
   // --- Schermata "Chi sei?" -----------------------------------------------------
@@ -5158,8 +5158,19 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
   // pagina di prenotazione online per calcolare gli orari liberi: niente nomi di clienti, niente
   // servizi/note/formule — solo orari occupati, turni e servizi marcati "prenotabile online".
   // Richiamata ogni volta che agenda/servizi/turni/assenze cambiano.
+  // Offerte (Erica, 2/1): salvate in app/offerte dalla sezione "Offerte"; quelle attive e "pubbliche" vanno anche nella pagina di prenotazione.
+  let offerteCache = null;
+  function offerteOnline() {
+    const t = fmtDateISO(new Date());
+    return (offerteCache || []).filter(o => o && o.titolo && o.attiva !== false && o.pubblica !== false && (!o.dal || o.dal <= t) && (!o.al || o.al >= t))
+      .map(o => ({ id: o.id, titolo: String(o.titolo).slice(0, 80), descrizione: String(o.descrizione || '').slice(0, 400), prezzoTxt: String(o.prezzoTxt || '').slice(0, 40), al: o.al || '', servizioId: o.servizioId || '', regole: String(o.regole || '').slice(0, 800) }));
+  }
   function pubblicaDisponibilitaOnline() {
     if (!db) return;
+    if (offerteCache === null) {
+      db.doc('app/offerte').get().then(d => { offerteCache = (d.exists && d.data().voci) || []; }).catch(() => { offerteCache = []; }).then(() => pubblicaDisponibilitaOnline());
+      return;
+    }
     const oggi = fmtDateISO(new Date());
     const occupati = agendaCache.appuntamenti
       .filter(a => a.data >= oggi)
@@ -5179,6 +5190,7 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
       // solo le operatrici dell'elenco attuale (Impostazioni): i nomi vecchi non devono comparire online
       turni: Object.fromEntries(elencoOperatrici().filter(op => agendaTurniCache[op] && operatricePrenotabileOnline(op)).map(op => [op, agendaTurniCache[op]])),
       servizi: serviziOnline,
+      offerte: offerteOnline(),
       occupati: occupati,
       assenze: assenzePubbliche
     }).catch(() => { /* non bloccante: la pagina pubblica semplicemente resterà con dati vecchi finché non si riprova */ });
@@ -9573,7 +9585,7 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
         </div>
         ${typeof primiPassiHtml === 'function' ? primiPassiHtml() : ''}
         <div class="launcher-shared">
-          <div class="launcher-shared-btns">${[['magazzinoEntry', I('Magazzino', 'Stock')], ['anagraficaEntry', I('Anagrafica clienti', 'Client records')], ['catalogoHpEntry', I('Catalogo prodotti HP', 'HP catalogue')], ['cercaAppEntry', I("Cerca nell'app", 'Search the app')], ['attesaEntry', I("Lista d'attesa", 'Waiting list')], ['compleanniEntry', I('Compleanni', 'Birthdays')], ['incassiEntry', I('Incassi', 'Takings')], ['socialEntry', I('Social e contenuti', 'Social')]].map(([id, t], i) => `<button type="button" class="launcher-tile glass tinta launcher-mini" style="--tc:var(--tc${i + 2});--tb:var(--tb${i + 2});--tbd:var(--tbd${i + 2})" data-entry="${id}"><span class="lt-title">${escapeHtml(t)}</span></button>`).join('')}</div>
+          <div class="launcher-shared-btns">${[['magazzinoEntry', I('Magazzino', 'Stock')], ['anagraficaEntry', I('Anagrafica clienti', 'Client records')], ['catalogoHpEntry', I('Catalogo prodotti HP', 'HP catalogue')], ['cercaAppEntry', I("Cerca nell'app", 'Search the app')], ['attesaEntry', I("Lista d'attesa", 'Waiting list')], ['compleanniEntry', I('Compleanni', 'Birthdays')], ['incassiEntry', I('Incassi', 'Takings')], ['offerteEntry', I('Offerte', 'Offers')], ['socialEntry', I('Social e contenuti', 'Social')]].map(([id, t], i) => `<button type="button" class="launcher-tile glass tinta launcher-mini" style="--tc:var(--tc${i + 2});--tb:var(--tb${i + 2});--tbd:var(--tbd${i + 2})" data-entry="${id}"><span class="lt-title">${escapeHtml(t)}</span></button>`).join('')}</div>
         </div>
         <nav class="home-bar" aria-label="${I('Sezioni comuni', 'Shared sections')}">${[['anagraficaEntry', I('Anagrafica', 'Clients'), 'M4 20v-1.5A4.5 4.5 0 0 1 8.5 14h3a4.5 4.5 0 0 1 4.5 4.5V20M10 11a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM18 8v5M15.5 10.5h5'],
             ['attesaEntry', I("Lista d'attesa", 'Waiting list'), 'M7 3h10M7 21h10M8 3c0 4 4 5 4 9s-4 5-4 9M16 3c0 4-4 5-4 9s4 5 4 9'],
@@ -9582,6 +9594,7 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
             ['catalogoHpEntry', I('Catalogo', 'Catalogue'), 'M4 5.500A2.500 2.500 0 0 1 6.500 3H20v15H6.500A2.500 2.500 0 0 0 4 20.500zM4 20.500A2.500 2.500 0 0 0 6.500 23H20v-5'],
             ['magazzinoEntry', I('Magazzino', 'Stock'), 'M3 8l9-5 9 5v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zM3 8l9 5 9-5M12 13v8'],
             ['incassiEntry', I('Incassi', 'Takings'), 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM14.800 9.200A3.500 3.500 0 0 0 12 8c-1.700 0-3 1-3 2.300 0 3 6 1.500 6 4.400 0 1.300-1.300 2.300-3 2.300a3.500 3.500 0 0 1-2.800-1.200M12 6.500V8M12 16v1.500'],
+            ['offerteEntry', I('Offerte', 'Offers'), 'M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01'],
             ['cercaAppEntry', I('Cerca', 'Search'), 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4']].map(([id, t, d]) => `<button type="button" class="home-bar-item" data-entry="${id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg><span>${escapeHtml(t)}</span></button>`).join('')}</nav>
       </div>`;
     panel.querySelectorAll('.launcher-link[data-entry]').forEach(b => b.addEventListener('click', () => { const e = document.getElementById(b.dataset.entry); if (e) e.click(); }));
@@ -14530,7 +14543,7 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
     window.__schedarioReady = true; // segnale per i test automatici: i dati sono caricati e la pagina è disegnata
   });
   window.__saloneApri = k => { chiudiAltreSezioniEApri('__salone'); viewingSalone = k; renderAll(); };
-  window.__salone = { get db() { return db; }, get clients() { return clients; }, wa: telefonoPerWhatsapp, notify: notifyTop, esc: escapeHtml, I: I, valuta: () => cfgPaese().valuta, locale: () => cfgPaese().locale, nomeSalone: () => appSettingsCache.nome || '', apri: k => window.__saloneApri(k) };
+  window.__salone = { get db() { return db; }, get clients() { return clients; }, wa: telefonoPerWhatsapp, notify: notifyTop, esc: escapeHtml, I: I, valuta: () => cfgPaese().valuta, locale: () => cfgPaese().locale, nomeSalone: () => appSettingsCache.nome || '', apri: k => window.__saloneApri(k), serviziOnline: () => serviziCache.servizi.filter(s => s.prenotabileOnline).map(s => ({ id: s.id, nome: nomeServizio(s) })), pubblicaOfferte: v => { offerteCache = v; pubblicaDisponibilitaOnline(); } };
 })();
 </script>
 <script>
@@ -14592,6 +14605,45 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
     });
     b.querySelectorAll('[data-fatto]').forEach(x => x.addEventListener('click', () => { const v = attesa.find(y => y.id === x.dataset.fatto); if (v) v.fatto = true; salva('app/listaAttesa', { voci: attesa }).then(renderAttesa).catch(() => {}); }));
     b.querySelectorAll('[data-del]').forEach(x => x.addEventListener('click', () => { attesa = attesa.filter(y => y.id !== x.dataset.del); salva('app/listaAttesa', { voci: attesa }).then(renderAttesa).catch(() => {}); }));
+  }
+
+  /* ---------- Offerte ---------- */
+  let offerte = [], offertaInModifica = null;
+  const statoOfferta = o => { const t = oggiISO(); if (o.attiva === false) return ['', I('Sospesa', 'Paused')]; if (o.al && o.al < t) return ['', I('Scaduta', 'Expired')]; if (o.dal && o.dal > t) return ['', I('Dal ', 'From ') + dataIta(o.dal)]; return ['ok', I('Attiva', 'Active')]; };
+  function salvaOfferte() { return salva('app/offerte', { voci: offerte }).then(() => { if (H.pubblicaOfferte) H.pubblicaOfferte(offerte); }); }
+  function renderOfferte() {
+    const b = body();
+    const m = offertaInModifica ? (offerte.find(x => x.id === offertaInModifica) || null) : null;
+    const v = m || { attiva: true, pubblica: true };
+    const righe = offerte.map(o => {
+      const st = statoOfferta(o);
+      return '<div class="sal-row"><div class="sal-main"><strong>' + esc(o.titolo) + '</strong> <span class="sal-badge ' + st[0] + '">' + esc(st[1]) + '</span>' +
+        '<div class="sal-sub">' + [o.prezzoTxt, (o.dal && o.al) ? dataIta(o.dal) + ' → ' + dataIta(o.al) : o.al ? I('fino al ', 'until ') + dataIta(o.al) : o.dal ? I('dal ', 'from ') + dataIta(o.dal) : '', o.pubblica === false ? I('solo in app', 'app only') : I('visibile online', 'visible online')].filter(Boolean).map(esc).join(' · ') + '</div>' +
+        (o.descrizione ? '<div class="sal-sub">' + esc(o.descrizione) + '</div>' : '') + '</div>' +
+        '<div class="sal-actions"><button type="button" class="ghost small" data-mod="' + o.id + '">' + I('Modifica', 'Edit') + '</button>' +
+        '<button type="button" class="ghost small" data-sosp="' + o.id + '">' + (o.attiva === false ? I('Riattiva', 'Resume') : I('Sospendi', 'Pause')) + '</button>' +
+        '<button type="button" class="ghost small" data-del="' + o.id + '">✕</button></div></div>';
+    }).join('');
+    b.innerHTML = '<p class="sal-note">' + I('Le offerte attive e "visibili online" compaiono in cima alla pagina di prenotazione, e spariscono da sole alla data di fine.', 'Active offers marked "visible online" appear at the top of the booking page and disappear by themselves on the end date.') + '</p>' +
+      '<div class="sal-form"><input type="text" id="ofTitolo" maxlength="80" placeholder="' + I('Titolo (es. Percorso Colore)', 'Title (e.g. Colour plan)') + '" value="' + esc(v.titolo || '') + '">' +
+      '<textarea id="ofDescr" rows="3" maxlength="400" placeholder="' + I('Descrizione: cosa comprende, come funziona', 'Description: what it includes, how it works') + '">' + esc(v.descrizione || '') + '</textarea>' +
+      '<label>' + I('Servizio collegato (se la cliente sceglie l\'offerta va dritta a giorno e orario)', 'Linked service (choosing the offer goes straight to day and time)') + '<select id="ofServ"><option value="">' + I('— nessuno: sceglie lei il servizio —', '— none: she picks the service —') + '</option>' + ((H.serviziOnline && H.serviziOnline()) || []).map(x => '<option value="' + esc(x.id) + '"' + (v.servizioId === x.id ? ' selected' : '') + '>' + esc(x.nome) + '</option>').join('') + '</select></label>' +
+      '<textarea id="ofRegole" rows="4" maxlength="800" placeholder="' + I('Regole e condizioni (le clienti le leggono toccando "ⓘ Come funziona"): pagamento, posti, scadenza…', 'Rules and conditions (shown under "ⓘ How it works"): payment, places, deadline…') + '">' + esc(v.regole || '') + '</textarea>' +
+      '<input type="text" id="ofPrezzo" maxlength="40" placeholder="' + I('Prezzo o sconto (es. 45 € al mese, -10%)', 'Price or discount (e.g. 45 € a month, -10%)') + '" value="' + esc(v.prezzoTxt || '') + '">' +
+      '<div class="sal-2"><label>' + I('Dal', 'From') + '<input type="date" id="ofDal" value="' + esc(v.dal || '') + '"></label><label>' + I('Al', 'To') + '<input type="date" id="ofAl" value="' + esc(v.al || '') + '"></label></div>' +
+      '<label><input type="checkbox" id="ofPub"' + (v.pubblica !== false ? ' checked' : '') + '> ' + I('Mostra nella pagina di prenotazione', 'Show on the booking page') + '</label>' +
+      '<div class="sal-actions"><button type="button" class="primary small" id="ofSalva">' + (m ? I('Salva modifiche', 'Save changes') : I('Aggiungi offerta', 'Add offer')) + '</button>' + (m ? '<button type="button" class="ghost small" id="ofAnnulla">' + I('Annulla', 'Cancel') + '</button>' : '') + '</div></div>' +
+      (righe || '<p class="sal-empty">' + I('Nessuna offerta. Creane una qui sopra.', 'No offers yet. Create one above.') + '</p>');
+    $('ofSalva').addEventListener('click', () => {
+      const titolo = $('ofTitolo').value.trim(); if (!titolo) { $('ofTitolo').focus(); return; }
+      const dati = { titolo, descrizione: $('ofDescr').value.trim(), prezzoTxt: $('ofPrezzo').value.trim(), dal: $('ofDal').value, al: $('ofAl').value, pubblica: $('ofPub').checked, servizioId: $('ofServ').value, regole: $('ofRegole').value.trim() };
+      if (m) Object.assign(m, dati); else offerte.push(Object.assign({ id: uid(), attiva: true, creatoIl: Date.now() }, dati));
+      offertaInModifica = null; salvaOfferte().then(renderOfferte).catch(() => {});
+    });
+    if ($('ofAnnulla')) $('ofAnnulla').addEventListener('click', () => { offertaInModifica = null; renderOfferte(); });
+    b.querySelectorAll('[data-mod]').forEach(x => x.addEventListener('click', () => { offertaInModifica = x.dataset.mod; renderOfferte(); window.scrollTo(0, 0); }));
+    b.querySelectorAll('[data-sosp]').forEach(x => x.addEventListener('click', () => { const o = offerte.find(y => y.id === x.dataset.sosp); if (o) o.attiva = o.attiva === false; salvaOfferte().then(renderOfferte).catch(() => {}); }));
+    b.querySelectorAll('[data-del]').forEach(x => x.addEventListener('click', () => { offerte = offerte.filter(y => y.id !== x.dataset.del); salvaOfferte().then(renderOfferte).catch(() => {}); }));
   }
   /* ---------- Compleanni ---------- */
   function renderCompleanni() {
@@ -14730,13 +14782,14 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
     else { $('salSez').innerHTML = '<p class="sal-empty">…</p>'; leggi('app/preventivi').then(d => { preventivi = d.voci || []; renderPreventivi(); }); }
   }
 
-  const titoli = { attesa: I("Lista d'attesa", 'Waiting list'), compleanni: I('Compleanni', 'Birthdays'), incassi: I('Incassi', 'Takings') };
+  const titoli = { attesa: I("Lista d'attesa", 'Waiting list'), compleanni: I('Compleanni', 'Birthdays'), incassi: I('Incassi', 'Takings'), offerte: I('Offerte', 'Offers') };
   const vai = { attesa: () => { body().innerHTML = '<p class="sal-empty">…</p>'; leggi('app/listaAttesa').then(d => { attesa = d.voci || []; renderAttesa(); }); },
     compleanni: renderCompleanni,
+    offerte: () => { body().innerHTML = '<p class="sal-empty">…</p>'; leggi('app/offerte').then(d => { offerte = d.voci || []; offertaInModifica = null; renderOfferte(); }); },
     incassi: () => { mostraSezione(); } };
   // Disegna la pagina quando l'app la richiede (anche ogni volta che ridisegna la sezione).
   window.__salPage = k => { const t = document.getElementById('salPageTitolo'); if (t) t.textContent = titoli[k] || ''; if (vai[k]) vai[k](); };
-  const mappa = { attesaEntry: 'attesa', compleanniEntry: 'compleanni', incassiEntry: 'incassi' };
+  const mappa = { attesaEntry: 'attesa', compleanniEntry: 'compleanni', incassiEntry: 'incassi', offerteEntry: 'offerte' };
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-entry]'); const k = b && mappa[b.dataset.entry]; if (k) { e.stopPropagation(); if (k === 'incassi') { sezione = 'incassi'; bozza = null; } H.apri(k); } }, true);
 })();
 </script>
