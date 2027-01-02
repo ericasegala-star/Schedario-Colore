@@ -1736,6 +1736,9 @@ html::after{content:"";position:fixed;right:0;top:45%;width:130px;height:140px;b
   .agenda-espandi-btn { margin-left: auto; }
   .home-agenda.agenda-espansa { position: fixed; inset: 0; z-index: 900; background: var(--paper); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 14px 16px calc(18px + env(safe-area-inset-bottom)); margin: 0; border-radius: 0; }
   .home-agenda.agenda-espansa .agenda-grid { max-height: calc(100vh - 230px); max-height: calc(100dvh - 230px); min-height: 300px; }
+  /* Magazzino a tutta pagina */
+  .mag-espandi-btn { white-space: nowrap; }
+  #sheetPanel.pannello-espanso { position: fixed; inset: 0; z-index: 900; width: auto; max-width: none; margin: 0; border: none; border-radius: 0; box-shadow: none; transform: none; background: var(--paper); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; padding: 14px 16px calc(18px + env(safe-area-inset-bottom)); }
   .agenda-chip-trascinata { opacity: .35; }
   .agenda-chip-ghost { position: fixed; z-index: 3000; pointer-events: none; opacity: .9; box-shadow: 0 8px 22px rgba(0,0,0,.25); transform: scale(1.02); background: var(--paper-raised, #fff); }
   .agenda-drop-ind { position: absolute; left: 2px; right: 2px; z-index: 5; pointer-events: none; border: 2px dashed var(--berry); background: rgba(160,70,110,.12); border-radius: 8px; font-size: 12px; font-weight: 700; color: var(--berry); padding: 2px 6px; box-sizing: border-box; }
@@ -2256,7 +2259,7 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
 <script>
 (function () {
   const __T0 = performance.now(); const __marks = {};
-  const APP_BUILD = "2027-01-02.218-firebase"; // numero di versione, mostrato in basso: serve a verificare che si stia usando l'ultima versione pubblicata
+  const APP_BUILD = "2027-01-02.219-firebase"; // numero di versione, mostrato in basso: serve a verificare che si stia usando l'ultima versione pubblicata
   const STORAGE_KEY = "schedario-colore:clienti"; // usata solo per leggere, una volta sola, eventuali dati rimasti da una versione precedente
 
   // --- Schermata "Chi sei?" -----------------------------------------------------
@@ -9611,6 +9614,7 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
   function renderSheet() { renderSheetInner(); aggiornaIndietro(); aggiornaPie(); }
   function renderSheetInner() {
     const panel = document.getElementById('sheetPanel');
+    panel.classList.remove('pannello-espanso'); // si rimette solo dentro il Magazzino, se Erica lo ha lasciato grande
     { const sb = document.querySelector('.sidebar'); const st = document.querySelector('.sidebar-stack'); if (sb && st && sb.parentElement !== st) st.insertBefore(sb, st.firstChild); } // l'elenco clienti torna al suo posto prima di ridisegnare
     const floatingSave = document.getElementById('floatingSaveBtn');
     if (floatingSave) floatingSave.hidden = true; // riappare solo per una vera scheda cliente, più sotto
@@ -10583,7 +10587,26 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
     document.addEventListener('keydown', e => { if (e.key === 'Escape') chiudiMenu(); });
   }
 
+  // ---- Magazzino a tutta pagina (Erica, 2/1): tasto per espandere e tasto per tornare com'era ----
+  // La scelta resta ricordata su questo dispositivo: se lo lasci grande, lo ritrovi grande.
+  function magEspansoLeggi() { try { return localStorage.getItem('magazzinoEspanso') === '1'; } catch (e) { return false; } }
+  function magEspansoSalva(v) { try { if (v) localStorage.setItem('magazzinoEspanso', '1'); else localStorage.removeItem('magazzinoEspanso'); } catch (e) { /* senza memoria del browser resta solo per questa volta */ } }
+  let magazzinoEspanso = magEspansoLeggi();
+  function bindMagazzinoEspandi() {
+    const panel = document.getElementById('sheetPanel'); const azioni = document.querySelector('.mag-head-actions');
+    if (!panel || !azioni || azioni.querySelector('.mag-espandi-btn')) return;
+    const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'ghost small mag-espandi-btn';
+    const applica = () => { panel.classList.toggle('pannello-espanso', magazzinoEspanso); btn.textContent = magazzinoEspanso ? '⤡ ' + 'Riduci' : '⤢ ' + 'Espandi'; btn.setAttribute('aria-pressed', magazzinoEspanso ? 'true' : 'false'); };
+    btn.addEventListener('click', () => { magazzinoEspanso = !magazzinoEspanso; magEspansoSalva(magazzinoEspanso); applica(); });
+    azioni.insertBefore(btn, azioni.firstChild);
+    applica();
+    if (!window.__magEscBound) {
+      window.__magEscBound = true;
+      document.addEventListener('keydown', e => { if (e.key === 'Escape' && magazzinoEspanso) { magazzinoEspanso = false; magEspansoSalva(false); const pn = document.getElementById('sheetPanel'); if (pn) pn.classList.remove('pannello-espanso'); const b = document.querySelector('.mag-espandi-btn'); if (b) b.textContent = '⤢ ' + 'Espandi'; } });
+    }
+  }
   function bindMagazzinoEvents() {
+    bindMagazzinoEspandi();
     const searchInput = document.getElementById('magazzinoSearch');
     if (searchInput) {
       searchInput.addEventListener('input', () => {
