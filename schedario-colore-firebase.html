@@ -624,7 +624,7 @@
      — come nello screenshot di Erica — invece dell'elenco a tendina che si apre sopra il
      contenuto. Da PC/Mac (puntatore preciso: mouse/trackpad) il menu resta quello di sempre, non
      cambia nulla. */
-  @media (pointer: coarse) {
+  @media (pointer: coarse) and (orientation: portrait), (pointer: coarse) and (max-width: 932px) {
     .app { padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
     .menu-toggle { display: none !important; }
     .menu-collapsible {
@@ -653,7 +653,7 @@
   /* Home su schermo piccolo (iPhone, tablet in verticale): le sezioni comuni a Tecnico e Tricologo stanno
      in una barra fissa in basso, a icone (stesso stile della barra delle altre schermate). */
   .home-bar { display: none; }
-  @media (max-width: 860px) {
+  @media (pointer: coarse) and (orientation: portrait), (pointer: coarse) and (max-width: 932px) {
     .launcher-shared { display: none; }
     .home-bar {
       display: flex; flex-wrap: nowrap; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; overflow-x: auto; -webkit-overflow-scrolling: touch;
@@ -1349,6 +1349,11 @@
   .launcher-shared-btns { display: flex; gap: 12px; flex-wrap: wrap; }
   .launcher-link { flex: 1 1 180px; padding: 14px 16px; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; color: var(--berry); font: inherit; font-size: 13px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; text-align: left; }
   .launcher-link:hover { background: var(--berry-soft); border-color: var(--berry); }
+  /* Tasti "piccoli" (sezioni comuni nella Home grande, blocchi dentro Tecnico/Tricologo): stesso stile liquid glass dei tasti Tecnico e Tricologo. */
+  .launcher-shared-btns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .launcher-shared-btns .launcher-mini.glass.tinta { min-height: 84px; padding: 14px 16px; justify-content: center; }
+  .launcher-shared-btns .launcher-mini .lt-title { font-size: 16px; }
+  .landing-tile.glass.tinta { min-height: 96px; }
   @media (max-width: 560px) { .launcher-tile { padding: 16px; min-height: 96px; } .launcher-tile .lt-title { font-size: 21px; } .launcher-tile svg { width: 96px; height: 96px; } }
   .nome-wrap { position: relative; }
   .recontact-badge.canc-badge { background: #A8433C; color: #fff; border-color: #A8433C; }
@@ -2282,7 +2287,7 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
 <script>
 (function () {
   const __T0 = performance.now(); const __marks = {};
-  const APP_BUILD = "2027-01-02.221-firebase"; // numero di versione, mostrato in basso: serve a verificare che si stia usando l'ultima versione pubblicata
+  const APP_BUILD = "2027-01-02.223-firebase"; // numero di versione, mostrato in basso: serve a verificare che si stia usando l'ultima versione pubblicata
   const STORAGE_KEY = "schedario-colore:clienti"; // usata solo per leggere, una volta sola, eventuali dati rimasti da una versione precedente
 
   // --- Schermata "Chi sei?" -----------------------------------------------------
@@ -9568,7 +9573,7 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
         </div>
         ${typeof primiPassiHtml === 'function' ? primiPassiHtml() : ''}
         <div class="launcher-shared">
-          <div class="launcher-shared-btns">${[['magazzinoEntry', I('Magazzino', 'Stock')], ['anagraficaEntry', I('Anagrafica clienti', 'Client records')], ['catalogoHpEntry', I('Catalogo prodotti HP', 'HP catalogue')], ['cercaAppEntry', I("Cerca nell'app", 'Search the app')], ['attesaEntry', I("Lista d'attesa", 'Waiting list')], ['compleanniEntry', I('Compleanni', 'Birthdays')], ['incassiEntry', I('Incassi', 'Takings')], ['socialEntry', I('Social e contenuti', 'Social')]].map(([id, t], i) => `<button type="button" class="launcher-link tinta" style="--tc:var(--tc${i + 2});--tb:var(--tb${i + 2});--tbd:var(--tbd${i + 2})" data-entry="${id}">${escapeHtml(t)}</button>`).join('')}</div>
+          <div class="launcher-shared-btns">${[['magazzinoEntry', I('Magazzino', 'Stock')], ['anagraficaEntry', I('Anagrafica clienti', 'Client records')], ['catalogoHpEntry', I('Catalogo prodotti HP', 'HP catalogue')], ['cercaAppEntry', I("Cerca nell'app", 'Search the app')], ['attesaEntry', I("Lista d'attesa", 'Waiting list')], ['compleanniEntry', I('Compleanni', 'Birthdays')], ['incassiEntry', I('Incassi', 'Takings')], ['socialEntry', I('Social e contenuti', 'Social')]].map(([id, t], i) => `<button type="button" class="launcher-tile glass tinta launcher-mini" style="--tc:var(--tc${i + 2});--tb:var(--tb${i + 2});--tbd:var(--tbd${i + 2})" data-entry="${id}"><span class="lt-title">${escapeHtml(t)}</span></button>`).join('')}</div>
         </div>
         <nav class="home-bar" aria-label="${I('Sezioni comuni', 'Shared sections')}">${[['anagraficaEntry', I('Anagrafica', 'Clients'), 'M4 20v-1.5A4.5 4.5 0 0 1 8.5 14h3a4.5 4.5 0 0 1 4.5 4.5V20M10 11a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM18 8v5M15.5 10.5h5'],
             ['attesaEntry', I("Lista d'attesa", 'Waiting list'), 'M7 3h10M7 21h10M8 3c0 4 4 5 4 9s-4 5-4 9M16 3c0 4-4 5-4 9s4 5 4 9'],
@@ -9590,6 +9595,8 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
     renderAgendaApptModal();
     bindAgendaEvents();
   }
+  // Girando il tablet (verticale <-> orizzontale) l'app passa da sola dal layout piccolo a quello grande.
+  try { const mqPiccolo = window.matchMedia('(pointer: coarse) and (orientation: portrait), (pointer: coarse) and (max-width: 932px)'); const ric = () => { try { renderSheet(); } catch (e) {} }; if (mqPiccolo.addEventListener) mqPiccolo.addEventListener('change', ric); } catch (e) {}
   // ---- Dentro Tecnico / Tricologo: un blocco per ogni sezione (senza Agenda, che sta nella Home) ----
   function landingModo() {
     if (launcherMostrato() || activeId || triPrintMode) return null;
@@ -9606,12 +9613,12 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
     const comuni = [['magazzinoEntry', I('Magazzino', 'Stock')], ['anagraficaEntry', I('Anagrafica clienti', 'Client records')], ['catalogoHpEntry', I('Catalogo prodotti HP', 'HP catalogue')], ['cercaAppEntry', I("Cerca nell'app", 'Search the app')], ['attesaEntry', I("Lista d'attesa", 'Waiting list')], ['compleanniEntry', I('Compleanni', 'Birthdays')], ['incassiEntry', I('Incassi', 'Takings')]];
     const icona = (id) => { const sv = document.querySelector('#' + id + ' .nav-icon svg'); return sv ? sv.outerHTML : ''; };
     const tinta = (i) => `style="--tc:var(--tc${i % 10});--tb:var(--tb${i % 10});--tbd:var(--tbd${i % 10})"`;
-    const bt = (l) => l.map(([id, t], i) => `<button type="button" class="launcher-tile landing-tile tinta" ${tinta(i)} data-entry="${id}"><span class="lt-title">${escapeHtml(t)}</span>${icona(id)}</button>`).join('');
+    const bt = (l) => l.map(([id, t], i) => `<button type="button" class="launcher-tile landing-tile glass tinta" ${tinta(i)} data-entry="${id}"><span class="lt-title">${escapeHtml(t)}</span>${icona(id)}</button>`).join('');
     panel.innerHTML = `
       <div class="launcher">
         <div class="landing-titolo">${modo === 'tec' ? I('Tecnico', 'Stylist') : I('Tricologo', 'Trichologist')}</div>
         <div id="landingClienti"></div>
-        <div class="launcher-tiles landing-tiles">${bt(blocchi)}</div>
+        <div class="launcher-tiles landing-tiles has-glass">${bt(blocchi)}</div>
       </div>`;
     { const sb = document.querySelector('.sidebar'); const dst = document.getElementById('landingClienti'); if (sb && dst) dst.appendChild(sb); }
     panel.querySelectorAll('[data-entry]').forEach(b => b.addEventListener('click', () => { const e = document.getElementById(b.dataset.entry); if (e) e.click(); }));
@@ -9670,7 +9677,8 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
     // visibile "come il resto" (Erica, 19/10): lì si nasconde solo l'elenco clienti/ricerca,
     // non il menu fisso in basso, perché quest'ultimo vive nello stesso .sidebar-stack ma è
     // "fixed" fuori dal flusso — nasconderne il contenitore lo nasconderebbe anche lui.
-    const isTouchDevice = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    // "Schermo piccolo" = iPhone e tablet in verticale (barra in basso); tablet in orizzontale e PC = schermo grande.
+    const isTouchDevice = !!(window.matchMedia && window.matchMedia('(pointer: coarse) and (orientation: portrait), (pointer: coarse) and (max-width: 932px)').matches);
     const sidebarAsideEl = document.querySelector('.sidebar-stack .sidebar');
     if (sidebarAsideEl) sidebarAsideEl.style.display = (sezionePaginaIntera() && isTouchDevice) ? 'none' : '';
     ['blankSheetEntry', 'notesEntry', 'ostwaldEntry', 'ispirazioneEntry', 'serviziEntry'].forEach(id => {
