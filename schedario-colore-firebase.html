@@ -2287,7 +2287,7 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
 <script>
 (function () {
   const __T0 = performance.now(); const __marks = {};
-  const APP_BUILD = "2027-01-02.229-firebase"; // numero di versione, mostrato in basso: serve a verificare che si stia usando l'ultima versione pubblicata
+  const APP_BUILD = "2027-01-02.230-firebase"; // numero di versione, mostrato in basso: serve a verificare che si stia usando l'ultima versione pubblicata
   const STORAGE_KEY = "schedario-colore:clienti"; // usata solo per leggere, una volta sola, eventuali dati rimasti da una versione precedente
 
   // --- Schermata "Chi sei?" -----------------------------------------------------
@@ -5293,6 +5293,35 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
       return puliziaOccupatiProvvisori(elaborate);
     }).catch(() => { /* si riprova alla prossima apertura */ });
   }
+  // Automatismi (Erica, 2/1: "rendere tutto automatico senza riavviare ogni volta"): finché l'app è
+  // aperta, le prenotazioni online nuove entrano in agenda da sole (ascolto in tempo reale, niente
+  // riapertura) e la pagina pubblica (offerte, scadenze, date) si riallinea ogni 10 minuti e quando
+  // si torna sull'app. Parte una sola volta.
+  let automatismiOnlineAvviati = false, elaborazioneOnlineInCorso = false, elaborazioneOnlineRichiesta = false;
+  function elaboraOnlineOra() {
+    if (elaborazioneOnlineInCorso) { elaborazioneOnlineRichiesta = true; return; }
+    elaborazioneOnlineInCorso = true;
+    elaboraRichiesteOnlineInSospeso().then(() => pubblicaDisponibilitaOnline()).catch(() => {}).then(() => {
+      elaborazioneOnlineInCorso = false;
+      if (elaborazioneOnlineRichiesta) { elaborazioneOnlineRichiesta = false; elaboraOnlineOra(); }
+    });
+  }
+  function avviaAutomatismiOnline() {
+    if (automatismiOnlineAvviati || !db) return;
+    automatismiOnlineAvviati = true;
+    let primo = true;
+    try {
+      db.collection('richiesteOnline').where('stato', '==', 'nuova').onSnapshot(snap => {
+        if (primo) { primo = false; return; } // la prima lettura è già gestita all'avvio
+        if (!snap.empty) {
+          try { notifyTop('Nuova prenotazione online: la metto in agenda'); } catch (e) {}
+          elaboraOnlineOra();
+        }
+      }, () => {});
+    } catch (e) {}
+    setInterval(() => { if (document.visibilityState === 'visible') pubblicaDisponibilitaOnline(); }, 10 * 60 * 1000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') elaboraOnlineOra(); });
+  }
   // Toglie i blocchi provvisori (Erica, 16/10, sul rischio di due clienti che prenotano lo
   // stesso orario online: "può succedere che... c'è un conflitto?") lasciati dalla pagina
   // pubblica per le richieste appena elaborate (ora che sono diventate appuntamenti veri o sono
@@ -5900,6 +5929,7 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
         hideStorageError();
         renderDiagnostics();
         elaboraRichiesteOnlineInSospeso().then(() => pubblicaDisponibilitaOnline());
+        avviaAutomatismiOnline();
       }).catch(() => {
         showStorageError('Non sono riuscita a caricare i dati. Ricarica la pagina per riprovare.');
         applySettings();
