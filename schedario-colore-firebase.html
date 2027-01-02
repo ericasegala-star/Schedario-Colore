@@ -2287,7 +2287,7 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
 <script>
 (function () {
   const __T0 = performance.now(); const __marks = {};
-  const APP_BUILD = "2027-01-02.228-firebase"; // numero di versione, mostrato in basso: serve a verificare che si stia usando l'ultima versione pubblicata
+  const APP_BUILD = "2027-01-02.229-firebase"; // numero di versione, mostrato in basso: serve a verificare che si stia usando l'ultima versione pubblicata
   const STORAGE_KEY = "schedario-colore:clienti"; // usata solo per leggere, una volta sola, eventuali dati rimasti da una versione precedente
 
   // --- Schermata "Chi sei?" -----------------------------------------------------
@@ -5163,7 +5163,7 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
   function offerteOnline() {
     const t = fmtDateISO(new Date());
     return (offerteCache || []).filter(o => o && o.titolo && o.attiva !== false && o.pubblica !== false && (!o.dal || o.dal <= t) && (!o.al || o.al >= t) && !(o.posti > 0 && (o.iscritte || []).length >= o.posti))
-      .map(o => ({ id: o.id, titolo: String(o.titolo).slice(0, 80), descrizione: String(o.descrizione || '').slice(0, 400), prezzoTxt: String(o.prezzoTxt || '').slice(0, 40), al: o.al || '', servizioId: o.servizioId || '', regole: String(o.regole || '').slice(0, 800), postiRimasti: o.posti > 0 ? o.posti - (o.iscritte || []).length : 0 }));
+      .map(o => ({ id: o.id, titolo: String(o.titolo).slice(0, 80), descrizione: String(o.descrizione || '').slice(0, 400), prezzoTxt: String(o.prezzoTxt || '').slice(0, 40), al: o.al || '', servizioId: o.servizioId || '', durataMin: o.durataMin > 0 ? o.durataMin : 0, regole: String(o.regole || '').slice(0, 800), postiRimasti: o.posti > 0 ? o.posti - (o.iscritte || []).length : 0 }));
   }
   function pubblicaDisponibilitaOnline() {
     if (!db) return;
@@ -5279,8 +5279,8 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
           clienteId: cliente ? cliente.id : null,
           nomeManuale: cliente ? '' : (r.nome || ''), telefonoManuale: cliente ? '' : (r.telefono || ''),
           richiestaId: doc.id, tokenModifica: r.token || null,
-          servizio: servizio ? nomeServizio(servizio) : (r.nome || ''), servizioId: r.servizioId || null,
-          colore: null, durataMin: 15, durataLavorazioneMin: 15,
+          servizio: servizio ? nomeServizio(servizio) : (r.servizioNome || r.nome || ''), servizioId: servizio ? (r.servizioId || null) : null,
+          colore: null, durataMin: servizio ? 15 : (r.servizioNome && r.durataMin > 0 ? r.durataMin : 15), durataLavorazioneMin: servizio ? 15 : (r.servizioNome && r.durataMin > 0 ? r.durataMin : 15),
           note: 'Prenotato online.' + (r.note ? ' ' + r.note : '')
         });
         if (servizio) applicaServizioAdAppuntamento(nuovoApp, servizio);
@@ -14659,6 +14659,7 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
       '<textarea id="ofDescr" rows="3" maxlength="400" placeholder="' + I('Descrizione: cosa comprende, come funziona', 'Description: what it includes, how it works') + '">' + esc(v.descrizione || '') + '</textarea>' +
       '<label>' + I('Servizio collegato (se la cliente sceglie l\'offerta va dritta a giorno e orario)', 'Linked service (choosing the offer goes straight to day and time)') + '<select id="ofServ"><option value="">' + I('— nessuno: sceglie lei il servizio —', '— none: she picks the service —') + '</option>' + ((H.serviziOnline && H.serviziOnline()) || []).map(x => '<option value="' + esc(x.id) + '"' + (v.servizioId === x.id ? ' selected' : '') + '>' + esc(x.nome) + '</option>').join('') + '</select></label>' +
       '<textarea id="ofRegole" rows="4" maxlength="800" placeholder="' + I('Regole e condizioni (le clienti le leggono toccando ⓘ Come funziona): pagamento, posti, scadenza…', 'Rules and conditions (shown under ⓘ How it works): payment, places, deadline…') + '">' + esc(v.regole || '') + '</textarea>' +
+      '<label>' + I('Durata dell\'appuntamento in minuti (se non colleghi un servizio)', 'Appointment length in minutes (if no service is linked)') + '<input type="number" min="15" step="15" id="ofDurata" value="' + esc(v.durataMin || '') + '"></label>' +
       '<div class="sal-2"><label>' + I('Posti (facoltativo)', 'Places (optional)') + '<input type="number" min="0" id="ofPosti" value="' + esc(v.posti || '') + '"></label><label>' + I('Appuntamenti inclusi (facoltativo)', 'Included appointments (optional)') + '<input type="number" min="0" max="12" id="ofSedute" value="' + esc(v.sedute || '') + '"></label></div>' +
       '<input type="text" id="ofPrezzo" maxlength="40" placeholder="' + I('Prezzo o sconto (es. 45 € al mese, -10%)', 'Price or discount (e.g. 45 € a month, -10%)') + '" value="' + esc(v.prezzoTxt || '') + '">' +
       '<div class="sal-2"><label>' + I('Dal', 'From') + '<input type="date" id="ofDal" value="' + esc(v.dal || '') + '"></label><label>' + I('Al', 'To') + '<input type="date" id="ofAl" value="' + esc(v.al || '') + '"></label></div>' +
@@ -14667,7 +14668,7 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
       (righe || '<p class="sal-empty">' + I('Nessuna offerta. Creane una qui sopra.', 'No offers yet. Create one above.') + '</p>');
     $('ofSalva').addEventListener('click', () => {
       const titolo = $('ofTitolo').value.trim(); if (!titolo) { $('ofTitolo').focus(); return; }
-      const dati = { titolo, descrizione: $('ofDescr').value.trim(), prezzoTxt: $('ofPrezzo').value.trim(), dal: $('ofDal').value, al: $('ofAl').value, pubblica: $('ofPub').checked, servizioId: $('ofServ').value, regole: $('ofRegole').value.trim(), posti: Math.max(0, parseInt($('ofPosti').value, 10) || 0), sedute: Math.min(12, Math.max(0, parseInt($('ofSedute').value, 10) || 0)) };
+      const dati = { titolo, descrizione: $('ofDescr').value.trim(), prezzoTxt: $('ofPrezzo').value.trim(), dal: $('ofDal').value, al: $('ofAl').value, pubblica: $('ofPub').checked, servizioId: $('ofServ').value, regole: $('ofRegole').value.trim(), posti: Math.max(0, parseInt($('ofPosti').value, 10) || 0), sedute: Math.min(12, Math.max(0, parseInt($('ofSedute').value, 10) || 0)), durataMin: Math.max(0, parseInt($('ofDurata').value, 10) || 0) };
       if (m) Object.assign(m, dati); else offerte.push(Object.assign({ id: uid(), attiva: true, creatoIl: Date.now() }, dati));
       offertaInModifica = null; salvaOfferte().then(renderOfferte).catch(() => {});
     });

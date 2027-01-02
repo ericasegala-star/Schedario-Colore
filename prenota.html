@@ -843,6 +843,7 @@ button.primary {
   }
 
   let offertaScelta = null;
+  function servizioVirtuale(id) { const o = (disp.offerte || []).find(x => 'offerta:' + x.id === id && x.durataMin > 0); return o ? { id: id, nome: o.titolo, durataMin: o.durataMin, tempoLavorazione: 0 } : null; }
   function disegnaOfferte() {
     const box = document.getElementById('boxOfferte'); if (!box) return;
     const lista = (disp.offerte || []).filter(o => o && o.titolo);
@@ -871,7 +872,13 @@ button.primary {
         // Offerta con servizio collegato: niente scelta del servizio, si va dritti a giorno e orario.
         const sel = document.getElementById('selServizio'), fsS = sel.closest('fieldset');
         const sv = offertaScelta && offertaScelta.servizioId && (disp.servizi || []).find(x => x.id === offertaScelta.servizioId);
-        if (sv) {
+        const virt = !sv && offertaScelta && offertaScelta.durataMin > 0 ? { id: 'offerta:' + offertaScelta.id, nome: offertaScelta.titolo, durataMin: offertaScelta.durataMin, tempoLavorazione: 0 } : null;
+        if (virt) {
+          // Offerta con la sua durata, senza servizio collegato: niente scelta del servizio, si va dritti a giorno e orario.
+          sel.value = ''; servizioScelto = virt; mostraDescrizioneServizio(); aggiornaOrari();
+          if (fsS) fsS.hidden = true;
+          const fd2 = document.getElementById('selData').closest('fieldset'); if (fd2 && fd2.scrollIntoView) setTimeout(() => fd2.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+        } else if (sv) {
           sel.value = sv.id; sel.dispatchEvent(new Event('change'));
           if (fsS) fsS.hidden = true;
           const fd = document.getElementById('selData').closest('fieldset'); if (fd && fd.scrollIntoView) setTimeout(() => fd.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
@@ -982,6 +989,7 @@ button.primary {
           durataMin: servizio.durataMin, nome: nome, telefono: telefono, note: note,
           token: token, stato: 'nuova', createdAt: Date.now()
         };
+        if (String(servizio.id).indexOf('offerta:') === 0) richiesta.servizioNome = servizio.nome;
         if (modifica) richiesta.tipo = 'modifica', richiesta.rifRichiestaId = mia.id;
         return db.collection('richiesteOnline').add(richiesta).then(ref => ({ id: modifica ? mia.id : ref.id, token: token }));
       }).then(rif => {
@@ -1054,7 +1062,7 @@ button.primary {
     nascondiErrore();
     const sel = document.getElementById('selServizio');
     sel.value = mia.s; if (sel.value !== mia.s) sel.value = '';
-    servizioScelto = (disp.servizi || []).find(x => x.id === sel.value) || null;
+    servizioScelto = (disp.servizi || []).find(x => x.id === sel.value) || servizioVirtuale(mia.s);
     // se l'operatrice di quell'appuntamento non è più prenotabile online, si cambia orario con "Qualsiasi"
     const opOnline = !!(disp.turni && disp.turni[mia.op]);
     operatoreScelto = opOnline ? mia.op : (opUnica || QUALSIASI);
