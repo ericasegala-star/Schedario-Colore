@@ -139,6 +139,7 @@ button.primary {
   .offerta .of-info { display: inline-block; margin-top: 6px; font-size: 13px; color: var(--berry); font-weight: 600; text-decoration: underline; cursor: pointer; }
   .offerta .of-regole { display: block; margin-top: 6px; padding: 8px 10px; font-size: 13px; line-height: 1.45; white-space: pre-line; background: rgba(255,255,255,.75); border-radius: 8px; border: 1px dashed var(--line); }
   .offerta .of-regole[hidden] { display: none; }
+  .offerta .of-posti { display: inline-block; margin-top: 6px; font-size: 12px; font-weight: 700; color: #fff; background: var(--berry); border-radius: 999px; padding: 2px 10px; }
   .offerta.scelta { border-color: var(--berry); background: var(--berry-soft); box-shadow: 0 0 0 1px var(--berry) inset; }
   .desc-servizio { margin-top: 12px; font-size: 15px; line-height: 1.5; }
   .desc-servizio p { margin: 0 0 10px; white-space: pre-line; }
@@ -853,6 +854,7 @@ button.primary {
       const t = document.createElement('strong'); t.textContent = o.titolo; b.appendChild(t);
       if (o.prezzoTxt) { const pz = document.createElement('span'); pz.className = 'of-prezzo'; pz.textContent = o.prezzoTxt; b.appendChild(pz); }
       if (o.descrizione) { const d = document.createElement('span'); d.className = 'of-desc'; d.textContent = o.descrizione; b.appendChild(d); }
+      if (o.postiRimasti > 0) { const pr = document.createElement('span'); pr.className = 'of-posti'; pr.textContent = o.postiRimasti === 1 ? L('Ultimo posto!', 'Last place!', 'Останнє місце!') : L('Posti rimasti: ', 'Places left: ', 'Залишилось місць: ') + o.postiRimasti; b.appendChild(pr); }
       if (o.regole) {
         const info = document.createElement('span'); info.className = 'of-info'; info.setAttribute('role', 'button'); info.tabIndex = 0;
         info.textContent = 'ⓘ ' + L('Come funziona', 'How it works', 'Як це працює');

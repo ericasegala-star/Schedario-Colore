@@ -2287,7 +2287,7 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
 <script>
 (function () {
   const __T0 = performance.now(); const __marks = {};
-  const APP_BUILD = "2027-01-02.226-firebase"; // numero di versione, mostrato in basso: serve a verificare che si stia usando l'ultima versione pubblicata
+  const APP_BUILD = "2027-01-02.228-firebase"; // numero di versione, mostrato in basso: serve a verificare che si stia usando l'ultima versione pubblicata
   const STORAGE_KEY = "schedario-colore:clienti"; // usata solo per leggere, una volta sola, eventuali dati rimasti da una versione precedente
 
   // --- Schermata "Chi sei?" -----------------------------------------------------
@@ -5162,8 +5162,8 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
   let offerteCache = null;
   function offerteOnline() {
     const t = fmtDateISO(new Date());
-    return (offerteCache || []).filter(o => o && o.titolo && o.attiva !== false && o.pubblica !== false && (!o.dal || o.dal <= t) && (!o.al || o.al >= t))
-      .map(o => ({ id: o.id, titolo: String(o.titolo).slice(0, 80), descrizione: String(o.descrizione || '').slice(0, 400), prezzoTxt: String(o.prezzoTxt || '').slice(0, 40), al: o.al || '', servizioId: o.servizioId || '', regole: String(o.regole || '').slice(0, 800) }));
+    return (offerteCache || []).filter(o => o && o.titolo && o.attiva !== false && o.pubblica !== false && (!o.dal || o.dal <= t) && (!o.al || o.al >= t) && !(o.posti > 0 && (o.iscritte || []).length >= o.posti))
+      .map(o => ({ id: o.id, titolo: String(o.titolo).slice(0, 80), descrizione: String(o.descrizione || '').slice(0, 400), prezzoTxt: String(o.prezzoTxt || '').slice(0, 40), al: o.al || '', servizioId: o.servizioId || '', regole: String(o.regole || '').slice(0, 800), postiRimasti: o.posti > 0 ? o.posti - (o.iscritte || []).length : 0 }));
   }
   function pubblicaDisponibilitaOnline() {
     if (!db) return;
@@ -14572,6 +14572,25 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
   .sal-badge { display: inline-block; font-size: 12px; padding: 2px 9px; border-radius: 999px; background: var(--berry-soft, #F3E4EA); color: var(--berry); }
   .sal-badge.ok { background: #E3F1E8; color: #2F6B47; }
   .sal-note { font-size: 13px; color: var(--ink-soft); background: #FFF4E0; border-left: 4px solid #D9A441; padding: 8px 12px; border-radius: 6px; margin: 0 0 12px; }
+  .sal-anteprima { position: fixed; inset: 0; z-index: 1200; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .sal-anteprima-box { background: #fff; border-radius: 16px; width: min(440px, 100%); max-height: 90vh; overflow: auto; padding: 14px; }
+  .sal-anteprima-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .ap-fondo { background: linear-gradient(135deg, #f3e4ea, #d9eef7 60%, #dff3e6); border-radius: 14px; padding: 16px; }
+  .ap-tit { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--berry); font-weight: 600; margin-bottom: 8px; }
+  .ap-card { display: block; background: rgba(255,255,255,.8); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+  .ap-card strong { display: block; font-size: 16px; }
+  .ap-card span { display: block; }
+  .ap-pz { color: var(--berry); font-weight: 600; font-size: 14px; }
+  .ap-d { font-size: 14px; line-height: 1.4; margin-top: 4px; white-space: pre-line; }
+  .ap-posti { display: inline-block !important; margin-top: 6px; font-size: 12px; font-weight: 700; color: #fff; background: var(--berry); border-radius: 999px; padding: 2px 10px; }
+  .ap-info { display: inline-block !important; margin-top: 6px; font-size: 13px; color: var(--berry); font-weight: 600; text-decoration: underline; cursor: pointer; }
+  .ap-reg { margin-top: 6px; padding: 8px 10px; font-size: 13px; line-height: 1.45; white-space: pre-line; background: rgba(255,255,255,.75); border-radius: 8px; border: 1px dashed var(--line); }
+  .ap-reg[hidden] { display: none !important; }
+  .ap-sc { font-size: 12px; opacity: .7; margin-top: 4px; }
+  .ap-hint { font-size: 13px; color: var(--ink-soft); margin-top: 8px; }
+  .sal-iscpanel { background: rgba(0,0,0,.03); border-radius: 10px; padding: 8px 12px; margin-top: 8px; }
+  .sal-isc { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+  .sal-isc label { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
   .sal-riga { display: grid; grid-template-columns: 1fr 100px 32px; gap: 6px; }
   `;
   document.head.appendChild(css);
@@ -14608,9 +14627,20 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
   }
 
   /* ---------- Offerte ---------- */
-  let offerte = [], offertaInModifica = null;
-  const statoOfferta = o => { const t = oggiISO(); if (o.attiva === false) return ['', I('Sospesa', 'Paused')]; if (o.al && o.al < t) return ['', I('Scaduta', 'Expired')]; if (o.dal && o.dal > t) return ['', I('Dal ', 'From ') + dataIta(o.dal)]; return ['ok', I('Attiva', 'Active')]; };
+  let offerte = [], offertaInModifica = null, offertaIscritte = null;
+  const statoOfferta = o => { const t = oggiISO(); if (o.attiva === false) return ['', I('Sospesa', 'Paused')]; if (o.posti > 0 && (o.iscritte || []).length >= o.posti) return ['', I('Posti esauriti', 'Sold out')]; if (o.al && o.al < t) return ['', I('Scaduta', 'Expired')]; if (o.dal && o.dal > t) return ['', I('Dal ', 'From ') + dataIta(o.dal)]; return ['ok', I('Attiva', 'Active')]; };
   function salvaOfferte() { return salva('app/offerte', { voci: offerte }).then(() => { if (H.pubblicaOfferte) H.pubblicaOfferte(offerte); }); }
+
+  function pannelloIscritte(o) {
+    const isc = o.iscritte || [], n = o.sedute || 0;
+    const righe = isc.map(x => '<div class="sal-isc"><div class="sal-main"><strong>' + esc(x.nome) + '</strong>' + (x.telefono ? ' · ' + esc(x.telefono) : '') + '</div>' +
+      '<label><input type="checkbox" data-pag="' + x.id + '"' + (x.pagato ? ' checked' : '') + '> ' + I('Pagato', 'Paid') + '</label>' +
+      Array.from({ length: n }, (_, i) => '<label><input type="checkbox" data-sed="' + x.id + ':' + i + '"' + ((x.usati || [])[i] ? ' checked' : '') + '> ' + (i + 1) + '°</label>').join('') +
+      '<button type="button" class="ghost small" data-iscdel="' + x.id + '">✕</button></div>').join('');
+    return '<div class="sal-iscpanel" style="flex-basis:100%"><div class="sal-sub" style="margin:6px 0">' + (o.posti > 0 ? I('Posti: ', 'Places: ') + isc.length + ' / ' + o.posti + ' · ' + I('ne restano ', 'left: ') + Math.max(0, o.posti - isc.length) : I('Iscritte: ', 'Members: ') + isc.length) + '</div>' +
+      '<div class="sal-2"><input type="text" id="iscNome" placeholder="' + I('Nome e cognome', 'Name') + '"><input type="tel" id="iscTel" placeholder="' + I('Telefono', 'Phone') + '"></div>' +
+      '<button type="button" class="primary small" id="iscAdd" data-of="' + o.id + '" style="margin:6px 0">' + I('Aggiungi iscritta', 'Add member') + '</button>' + (righe || '') + '</div>';
+  }
   function renderOfferte() {
     const b = body();
     const m = offertaInModifica ? (offerte.find(x => x.id === offertaInModifica) || null) : null;
@@ -14620,30 +14650,55 @@ input[type=text], input[type=search], input[type=tel], input[type=email], input[
       return '<div class="sal-row"><div class="sal-main"><strong>' + esc(o.titolo) + '</strong> <span class="sal-badge ' + st[0] + '">' + esc(st[1]) + '</span>' +
         '<div class="sal-sub">' + [o.prezzoTxt, (o.dal && o.al) ? dataIta(o.dal) + ' → ' + dataIta(o.al) : o.al ? I('fino al ', 'until ') + dataIta(o.al) : o.dal ? I('dal ', 'from ') + dataIta(o.dal) : '', o.pubblica === false ? I('solo in app', 'app only') : I('visibile online', 'visible online')].filter(Boolean).map(esc).join(' · ') + '</div>' +
         (o.descrizione ? '<div class="sal-sub">' + esc(o.descrizione) + '</div>' : '') + '</div>' +
-        '<div class="sal-actions"><button type="button" class="ghost small" data-mod="' + o.id + '">' + I('Modifica', 'Edit') + '</button>' +
+        '<div class="sal-actions"><button type="button" class="ghost small" data-isc="' + o.id + '">' + I('Iscritte', 'Members') + ' (' + (o.iscritte || []).length + (o.posti > 0 ? '/' + o.posti : '') + ')</button><button type="button" class="ghost small" data-mod="' + o.id + '">' + I('Modifica', 'Edit') + '</button>' +
         '<button type="button" class="ghost small" data-sosp="' + o.id + '">' + (o.attiva === false ? I('Riattiva', 'Resume') : I('Sospendi', 'Pause')) + '</button>' +
-        '<button type="button" class="ghost small" data-del="' + o.id + '">✕</button></div></div>';
+        '<button type="button" class="ghost small" data-del="' + o.id + '">✕</button></div>' + (offertaIscritte === o.id ? pannelloIscritte(o) : '') + '</div>';
     }).join('');
     b.innerHTML = '<p class="sal-note">' + I('Le offerte attive e "visibili online" compaiono in cima alla pagina di prenotazione, e spariscono da sole alla data di fine.', 'Active offers marked "visible online" appear at the top of the booking page and disappear by themselves on the end date.') + '</p>' +
       '<div class="sal-form"><input type="text" id="ofTitolo" maxlength="80" placeholder="' + I('Titolo (es. Percorso Colore)', 'Title (e.g. Colour plan)') + '" value="' + esc(v.titolo || '') + '">' +
       '<textarea id="ofDescr" rows="3" maxlength="400" placeholder="' + I('Descrizione: cosa comprende, come funziona', 'Description: what it includes, how it works') + '">' + esc(v.descrizione || '') + '</textarea>' +
       '<label>' + I('Servizio collegato (se la cliente sceglie l\'offerta va dritta a giorno e orario)', 'Linked service (choosing the offer goes straight to day and time)') + '<select id="ofServ"><option value="">' + I('— nessuno: sceglie lei il servizio —', '— none: she picks the service —') + '</option>' + ((H.serviziOnline && H.serviziOnline()) || []).map(x => '<option value="' + esc(x.id) + '"' + (v.servizioId === x.id ? ' selected' : '') + '>' + esc(x.nome) + '</option>').join('') + '</select></label>' +
-      '<textarea id="ofRegole" rows="4" maxlength="800" placeholder="' + I('Regole e condizioni (le clienti le leggono toccando "ⓘ Come funziona"): pagamento, posti, scadenza…', 'Rules and conditions (shown under "ⓘ How it works"): payment, places, deadline…') + '">' + esc(v.regole || '') + '</textarea>' +
+      '<textarea id="ofRegole" rows="4" maxlength="800" placeholder="' + I('Regole e condizioni (le clienti le leggono toccando ⓘ Come funziona): pagamento, posti, scadenza…', 'Rules and conditions (shown under ⓘ How it works): payment, places, deadline…') + '">' + esc(v.regole || '') + '</textarea>' +
+      '<div class="sal-2"><label>' + I('Posti (facoltativo)', 'Places (optional)') + '<input type="number" min="0" id="ofPosti" value="' + esc(v.posti || '') + '"></label><label>' + I('Appuntamenti inclusi (facoltativo)', 'Included appointments (optional)') + '<input type="number" min="0" max="12" id="ofSedute" value="' + esc(v.sedute || '') + '"></label></div>' +
       '<input type="text" id="ofPrezzo" maxlength="40" placeholder="' + I('Prezzo o sconto (es. 45 € al mese, -10%)', 'Price or discount (e.g. 45 € a month, -10%)') + '" value="' + esc(v.prezzoTxt || '') + '">' +
       '<div class="sal-2"><label>' + I('Dal', 'From') + '<input type="date" id="ofDal" value="' + esc(v.dal || '') + '"></label><label>' + I('Al', 'To') + '<input type="date" id="ofAl" value="' + esc(v.al || '') + '"></label></div>' +
       '<label><input type="checkbox" id="ofPub"' + (v.pubblica !== false ? ' checked' : '') + '> ' + I('Mostra nella pagina di prenotazione', 'Show on the booking page') + '</label>' +
-      '<div class="sal-actions"><button type="button" class="primary small" id="ofSalva">' + (m ? I('Salva modifiche', 'Save changes') : I('Aggiungi offerta', 'Add offer')) + '</button>' + (m ? '<button type="button" class="ghost small" id="ofAnnulla">' + I('Annulla', 'Cancel') + '</button>' : '') + '</div></div>' +
+      '<div class="sal-actions"><button type="button" class="ghost small" id="ofAnteprima">' + I('👁 Anteprima', '👁 Preview') + '</button><button type="button" class="primary small" id="ofSalva">' + (m ? I('Salva modifiche', 'Save changes') : I('Aggiungi offerta', 'Add offer')) + '</button>' + (m ? '<button type="button" class="ghost small" id="ofAnnulla">' + I('Annulla', 'Cancel') + '</button>' : '') + '</div></div>' +
       (righe || '<p class="sal-empty">' + I('Nessuna offerta. Creane una qui sopra.', 'No offers yet. Create one above.') + '</p>');
     $('ofSalva').addEventListener('click', () => {
       const titolo = $('ofTitolo').value.trim(); if (!titolo) { $('ofTitolo').focus(); return; }
-      const dati = { titolo, descrizione: $('ofDescr').value.trim(), prezzoTxt: $('ofPrezzo').value.trim(), dal: $('ofDal').value, al: $('ofAl').value, pubblica: $('ofPub').checked, servizioId: $('ofServ').value, regole: $('ofRegole').value.trim() };
+      const dati = { titolo, descrizione: $('ofDescr').value.trim(), prezzoTxt: $('ofPrezzo').value.trim(), dal: $('ofDal').value, al: $('ofAl').value, pubblica: $('ofPub').checked, servizioId: $('ofServ').value, regole: $('ofRegole').value.trim(), posti: Math.max(0, parseInt($('ofPosti').value, 10) || 0), sedute: Math.min(12, Math.max(0, parseInt($('ofSedute').value, 10) || 0)) };
       if (m) Object.assign(m, dati); else offerte.push(Object.assign({ id: uid(), attiva: true, creatoIl: Date.now() }, dati));
       offertaInModifica = null; salvaOfferte().then(renderOfferte).catch(() => {});
+    });
+    $('ofAnteprima').addEventListener('click', () => {
+      const t = $('ofTitolo').value.trim() || I('(senza titolo)', '(no title)'), d = $('ofDescr').value.trim(), pz = $('ofPrezzo').value.trim(), rg = $('ofRegole').value.trim(), al = $('ofAl').value;
+      const posti = Math.max(0, parseInt($('ofPosti').value, 10) || 0), rimasti = posti > 0 ? Math.max(0, posti - ((m && m.iscritte) || []).length) : 0;
+      const ov = document.createElement('div'); ov.className = 'sal-anteprima';
+      ov.innerHTML = '<div class="sal-anteprima-box"><div class="sal-anteprima-top"><strong>' + I('Anteprima: così la vede la cliente', 'Preview: how your client sees it') + '</strong><button type="button" class="ghost small" id="apChiudi">✕</button></div>' +
+        '<div class="ap-fondo"><div class="ap-tit">' + I('Offerte del momento', 'Current offers') + '</div><div class="ap-card"><strong>' + esc(t) + '</strong>' + (pz ? '<span class="ap-pz">' + esc(pz) + '</span>' : '') + (d ? '<span class="ap-d">' + esc(d) + '</span>' : '') +
+        (rimasti > 0 ? '<span class="ap-posti">' + (rimasti === 1 ? I('Ultimo posto!', 'Last place!') : I('Posti rimasti: ', 'Places left: ') + rimasti) + '</span>' : '') +
+        (rg ? '<span class="ap-info" id="apInfo">ⓘ ' + I('Come funziona', 'How it works') + '</span><span class="ap-reg" id="apReg" hidden>' + esc(rg) + '</span>' : '') +
+        (al ? '<span class="ap-sc">' + I('Fino al ', 'Until ') + dataIta(al) + '</span>' : '') + '</div><div class="ap-hint">' + I("Tocca un'offerta per sceglierla, poi prenota qui sotto.", 'Tap an offer to choose it, then book below.') + '</div></div></div>';
+      document.body.appendChild(ov);
+      const chiudi = () => ov.remove();
+      ov.addEventListener('click', e => { if (e.target === ov) chiudi(); });
+      ov.querySelector('#apChiudi').addEventListener('click', chiudi);
+      const inf = ov.querySelector('#apInfo'); if (inf) inf.addEventListener('click', () => { const r = ov.querySelector('#apReg'); r.hidden = !r.hidden; });
     });
     if ($('ofAnnulla')) $('ofAnnulla').addEventListener('click', () => { offertaInModifica = null; renderOfferte(); });
     b.querySelectorAll('[data-mod]').forEach(x => x.addEventListener('click', () => { offertaInModifica = x.dataset.mod; renderOfferte(); window.scrollTo(0, 0); }));
     b.querySelectorAll('[data-sosp]').forEach(x => x.addEventListener('click', () => { const o = offerte.find(y => y.id === x.dataset.sosp); if (o) o.attiva = o.attiva === false; salvaOfferte().then(renderOfferte).catch(() => {}); }));
     b.querySelectorAll('[data-del]').forEach(x => x.addEventListener('click', () => { offerte = offerte.filter(y => y.id !== x.dataset.del); salvaOfferte().then(renderOfferte).catch(() => {}); }));
+    b.querySelectorAll('[data-isc]').forEach(x => x.addEventListener('click', () => { offertaIscritte = offertaIscritte === x.dataset.isc ? null : x.dataset.isc; renderOfferte(); }));
+    const oi = offertaIscritte && offerte.find(y => y.id === offertaIscritte);
+    if (oi) {
+      const salvaIsc = () => salvaOfferte().then(renderOfferte).catch(() => {});
+      $('iscAdd').addEventListener('click', () => { const nome = $('iscNome').value.trim(); if (!nome) { $('iscNome').focus(); return; } (oi.iscritte = oi.iscritte || []).push({ id: uid(), nome, telefono: $('iscTel').value.trim(), pagato: false, usati: [], creatoIl: Date.now() }); salvaIsc(); });
+      b.querySelectorAll('[data-pag]').forEach(x => x.addEventListener('change', () => { const q = (oi.iscritte || []).find(y => y.id === x.dataset.pag); if (q) q.pagato = x.checked; salvaIsc(); }));
+      b.querySelectorAll('[data-sed]').forEach(x => x.addEventListener('change', () => { const [id, i] = x.dataset.sed.split(':'); const q = (oi.iscritte || []).find(y => y.id === id); if (q) { q.usati = q.usati || []; q.usati[+i] = x.checked; } salvaIsc(); }));
+      b.querySelectorAll('[data-iscdel]').forEach(x => x.addEventListener('click', () => { oi.iscritte = (oi.iscritte || []).filter(y => y.id !== x.dataset.iscdel); salvaIsc(); }));
+    }
   }
   /* ---------- Compleanni ---------- */
   function renderCompleanni() {
